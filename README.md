@@ -49,7 +49,7 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 | 알림 카나리 | `alert_canary` DAG 가 실제 경로로 Slack 1건 → 마커 → heartbeat → 감시자 (`docs/06`) | 매일 07:10 UTC |
 | 관측 지표 | `scripts/observe/collect_metrics.sh` → `mp2.ops_metrics_5m` + CSV (v1 과 같은 단위: 5분 행수, lag p50/p95, 신선도, RSS, 디스크) | 5분 |
 | 측정 | `mp2.compaction_runs` (엔진별 하루치 재파싱 시간·메모리·크기), `mp2.pipeline_incidents`, `mp2.collector_gaps` | |
-| CD | `~/mp2-bin/mp2-cd`(Go, `cd/`) - GHCR digest 변화 감지 → `MODE=notify` 알림 / `MODE=deploy` 수집기 4개 pull·up·검증·롤백 (`docs/05`) | 5분 |
+| CD | `~/mp2-bin/mp2-cd`(Go, `cd/`) - GHCR digest 변화 감지 → 수집기 4개 pull·up·검증·롤백. 12-02 부터 `MODE=deploy`, 첫 배포 실측 공백 1.5~3.3초 (`docs/05`) | 5분 |
 
 v2 파이프라인 컨테이너 8개 약 2.2GB(11-24 측정; v1 은 23개 약 10GB), 호스트 전체 약 4GB 입니다. 자원 수치는 `docs/02` 에 있습니다.
 
@@ -71,4 +71,4 @@ tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일
 
 ## 지금 상태 (2026-12-02)
 
-**7일 무변경 관찰이 끝났습니다.** 2026-11-25 10:25:33 ~ 12-02 10:25:33 UTC 동안 수집기 4개·ClickHouse·Airflow 를 한 번도 재시작하지 않았고 critical 0건이었습니다. 합격선 8개 중 6개 통과, 2개 미달(호스트 메모리 꼬리 max 5.8GB, 거래소 대조 셀 기준 - Binance 재접속 공백)입니다. 숫자는 `docs/02` §1~§4 의 "v2 7일" 열과 §7 판정에 있습니다. 관찰 중 결함 11건을 찾아 전부 수정했습니다(`docs/02` §7). 다음에 할 것: CD `MODE=deploy` 전환과 수집기 이미지 교체, Binance 체결 백필, `exercise/schema-v2` 머지(`docs/03`), 전원 뽑기 리허설.
+**7일 무변경 관찰이 끝났습니다.** 2026-11-25 10:25:33 ~ 12-02 10:25:33 UTC 동안 수집기 4개·ClickHouse·Airflow 를 한 번도 재시작하지 않았고 critical 0건이었습니다. 합격선 8개 중 6개 통과, 2개 미달(호스트 메모리 꼬리 max 5.8GB, 거래소 대조 셀 기준 - Binance 재접속 공백)입니다. 숫자는 `docs/02` §1~§4 의 "v2 7일" 열과 §7 판정에 있습니다. 관찰 중 결함 11건을 찾아 전부 수정했습니다(`docs/02` §7). 12-02 11:28 UTC 에 CD 를 `MODE=deploy` 로 바꾸고 수집기 4개를 GHCR 이미지로 교체했습니다(실제 수집 공백 1.5~3.3초, `docs/05`). 다음에 할 것: Binance 체결 백필, `exercise/schema-v2` 머지(`docs/03`), 전원 뽑기 리허설.

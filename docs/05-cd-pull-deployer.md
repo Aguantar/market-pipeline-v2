@@ -31,10 +31,28 @@ git push(main) ─CI─▶ test(모든 push) ─▶ changes(pipeline/**·Dockerf
 | 단위 테스트 | 2 (설정 파싱·상태 왕복, short) |
 | 1회 실행 | 약 1초 (토큰 + HEAD 2 요청) |
 | 기준 digest | `a3e6da0e13cd` (13:47:24 UTC, Slack 기준 알림 1건 발송) |
-| 배포·롤백 실측 | **12-02 이후** (관찰 중 재시작 금지) |
+| 배포 실측 | **12-02 11:28 UTC 첫 배포** - 아래 절. 롤백은 아직 실측 없음(검증 실패가 난 적이 없다) |
 
 ## 운영
-- 켜기/끄기: `cd.env` 의 `MODE` 만 바꾼다(재시작 없음, 다음 cron 에서 반영).
+- 켜기/끄기: `cd.env` 의 `MODE` 만 바꾼다(재시작 없음, 다음 cron 에서 반영). 12-02 11:27 부터 `MODE=deploy`.
 - 로그 `data/logs/cd.log`. 수동 실행 `/home/calme/mp2-bin/mp2-cd`.
 - 다시 빌드: `cd cd && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /home/calme/mp2-bin/mp2-cd .`
 - 아직 안 한 것: 배포기 자체의 업데이트(바이너리는 사람이 빌드), ClickHouse·Airflow 이미지, 서명 검증(cosign). 셋 다 이 규모에서 비용 > 효용으로 판단, 필요가 생기면 여기 적는다.
+
+## 12-02 첫 배포 실측 (관찰 판정 뒤)
+상황: 컨테이너 4개는 11-25 00:43 로컬 빌드 `mp2-collector`, GHCR `:latest` 는 커밋 8d0c91d 빌드(digest `856a554579f6`). 두 이미지의 수집기 코드는 **바이트 동일**(이미지 안 `pipeline/` 과 HEAD diff 0 - 8016efc 뒤 수집기 파일 변경 없음). 즉 첫 배포는 동작 변경 없는 "이미지 출처 교체" 라 가장 안전한 리허설이다.
+
+절차: `MODE=deploy` 로 바꾸고 state 의 `last_digest` 를 직전 digest(2649e406)로 되돌려 "새 이미지 도착" 과 같은 조건을 만든 뒤 바이너리를 수동 1회 실행.
+
+| 항목 | 값 |
+|---|---|
+| pull + `up -d --no-deps` 4개 | **4초** (11:28:03 → 11:28:09 새 컨테이너 Started) |
+| 첫 STATS 까지(배포기가 보고하는 공백 상한) | upbit-trades 32s / upbit-orderbook 32s / binance-trades 34s / binance-depth 33s (STATS 주기가 30초라 사실상 상수) |
+| **실제 수집 공백**(라이브 raw 의 recv_ts 최대 간격, 11:27~11:31) | upbit/trades **2.4초**(11:28:08.300→10.715) / upbit/orderbook 1.5초 / binance/trades 3.3초 / binance/depth 1.7초 |
+| 검증 포함 전체 | 81초, 종료 코드 0, Slack "배포 완료" 1건 |
+| 파일 | 옛 컨테이너가 열어 둔 조각(seq 2146)은 11:28:08~09 에 닫혀 정상 .gz, 새 컨테이너는 seq 0001 부터. 고아 .tmp 0 |
+| 새 컨테이너 첫 2분 | error/warning 0, parse_err 0, dropped 0, poison 0, ch inserted ≈ recv |
+
+- "첫 STATS 32초" 는 측정 해상도가 STATS 주기(30초)에 묶인 값이고 실제 공백은 2~3초다. 배포기 보고를 **첫 수신 프레임 시각**으로 바꾸면 해상도가 올라간다 - 다음 수정 후보.
+- 공백 2~3초는 재접속 1회와 같은 크기. 네 공백을 `collector_gaps` 에 `reason='deploy'` 로 적어 두었다(수집기는 자기 재시작 공백을 모른다). upbit/trades 는 12-03 06:00 백필 DAG 가 메운다(docs/09).
+- 롤백 경로는 아직 실전 미검증. 검증 실패를 일부러 내는 리허설(예: VERIFY_SEC 을 5초로 줄여 STATS 전에 판정)은 필요할 때 한다.
