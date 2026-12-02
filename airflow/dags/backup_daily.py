@@ -1,4 +1,4 @@
-"""01:20 UTC: 어제 컬럼형 Parquet(export_columnar 산출, parquet/raw_*/dt=)을 Oracle /mnt/backup/mp2/parquet 로 rsync, dry-run 0 으로 검증, 원격 보존 N일.
+"""07:30 UTC(12-02 까지 01:20, export 07:00 뒤): 어제 컬럼형 Parquet(export_columnar 산출, parquet/raw_*/dt=)을 Oracle /mnt/backup/mp2/parquet 로 rsync, dry-run 0 으로 검증, 원격 보존 N일.
 v1 교훈(docs/00 §5 10-07·10-29): pipefail, 검증은 '전송했다'가 아니라 '원격이 로컬과 같다', 공간은 보내기 전에 확인."""
 from datetime import datetime
 
@@ -12,7 +12,7 @@ RROOT = "/mnt/backup/mp2/parquet"
 SSH = "ssh -i /opt/airflow/secrets/oci_key -o UserKnownHostsFile=/opt/airflow/secrets/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=15"
 KEEP_DAYS_REMOTE = 14   # 측정 뒤 조정. 11-24: Oracle 여유 32GB
 
-with DAG("backup_daily", default_args=DEFAULT_ARGS, schedule="20 1 * * *", start_date=datetime(2026, 11, 24), catchup=False,
+with DAG("backup_daily", default_args=DEFAULT_ARGS, schedule="30 7 * * *", start_date=datetime(2026, 11, 24), catchup=False,
          max_active_runs=1, tags=["storage", "backup"], params={"target_date": ""}) as dag:
     day = "{{ params.target_date or ds }}"
     check_space = BashOperator(task_id="check_remote_space", bash_command=f'''set -euo pipefail

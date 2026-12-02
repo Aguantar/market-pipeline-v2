@@ -34,7 +34,7 @@ docs/02 §7 #7: Upbit 는 하루 1~7회 WebSocket 을 끊고(서버측 close·pi
 남은 1셀은 KRW-BLUR 15시(95.6%): 상장폐지로 REST 가 404 를 돌려 메울 수 없다. 거래소 캔들은 남아 있고 체결 API 만 닫힌 경우라 `assert_upbit_reconcile_no_loss` 는 이 셀 1개로 계속 FAIL 한다 - 상장폐지 마켓을 대조에서 빼는 규칙은 다음 결정.
 
 ### 뒤따르는 일
-- 백필 뒤 그날의 **컬럼형 Parquet 와 오프사이트 사본이 구식**이 된다(export 00:20·backup 01:20 은 백필 06:00 보다 앞). 11-26 은 export 재실행 → backup_daily 수동(target_date) 으로 Oracle 사본을 갱신했다. 정규 순서를 바꾸는 안(백필을 00:05 로 당기고 export 가 뒤따르게) 은 결정 대기.
+- 백필 뒤 그날의 **컬럼형 Parquet 와 오프사이트 사본이 구식**이 된다(export 00:20·backup 01:20 은 백필 06:00 보다 앞). 11-26 은 export 재실행 → backup_daily 수동(target_date) 으로 Oracle 사본을 갱신했다. **12-02 결정·적용**: export_columnar 00:20 → **07:00**, backup_daily 01:20 → **07:30** 으로 두 백필(Binance 00:40 안, Upbit 06:00) 뒤에 두었다. 오프사이트 사본이 6시간 40분 늦어지는 대신 백필한 날을 사람이 재export 하지 않는다. 관측 digest cron 도 07:00 → 08:00.
 - 하루 공백 수(11-24~12-01): 7·6·3·1·0·1·3·3. 백필 전 실패 셀: 84·92·(70→1)·18·0·13·48.
 
 ## 교훈

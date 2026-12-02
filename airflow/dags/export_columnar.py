@@ -1,4 +1,4 @@
-"""00:20 UTC, 대상일 = ds(어제): 스트림별 봉투 JSONL.gz → ClickHouse 가 파싱 → 컬럼형 Parquet(zstd). 라이브 raw 와 셀 대조로 검증(= 매일 하루치 rebuild 증명). 원본은 지우지 않는다. 측정은 mp2.compaction_runs."""
+"""07:00 UTC(12-02 까지 00:20 - 백필 두 개(reconcile_binance 00:40 안, backfill_upbit_gaps 06:00) 뒤로 옮김, docs/09 §뒤따르는 일), 대상일 = ds(어제): 스트림별 봉투 JSONL.gz → ClickHouse 가 파싱 → 컬럼형 Parquet(zstd). 라이브 raw 와 셀 대조로 검증(= 매일 하루치 rebuild 증명). 원본은 지우지 않는다. 측정은 mp2.compaction_runs."""
 from datetime import date, datetime
 
 from airflow import DAG
@@ -19,7 +19,7 @@ def export(source: str, stream: str, **context) -> dict:
     return res
 
 
-with DAG("export_columnar", default_args=DEFAULT_ARGS, schedule="20 0 * * *", start_date=datetime(2026, 11, 24), catchup=False,
+with DAG("export_columnar", default_args=DEFAULT_ARGS, schedule="0 7 * * *", start_date=datetime(2026, 11, 24), catchup=False,
          max_active_runs=1, tags=["storage"], params={"target_date": ""}) as dag:
     for s, t in STREAMS:
         PythonOperator(task_id=f"export_{s}_{t}", python_callable=export, op_kwargs={"source": s, "stream": t}, pool="dbt")

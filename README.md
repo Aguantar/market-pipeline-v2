@@ -18,7 +18,7 @@ Binance WS┘  (파싱 안 함)   └─ mp2.envelopes (Null) ─MV 4(sql_parse)
                                                                           │
                        dbt: staging(FINAL) → 1분 집계(insert_overwrite 일 파티션) → 거래소 대조 → 품질
                                                                           │
-  매일 00:20  파일 → 파싱 → 컬럼형 Parquet ─ 라이브 raw 와 (cell, hour) 행수·cityHash64 대조 ─▶ 01:20 Oracle rsync (14일)
+  매일 07:00  파일 → 파싱 → 컬럼형 Parquet ─ 라이브 raw 와 (cell, hour) 행수·cityHash64 대조 ─▶ 07:30 Oracle rsync (14일)
 ```
 
 - 봉투 = `{source, stream, schema_version, recv_ts, payload(원문)}`. 수집기는 거래소 원문을 그대로 두 곳에 씁니다.
@@ -44,7 +44,7 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 | 무엇 | 어디 | 주기 |
 |---|---|---|
 | 수집기 상태 | `docker logs mp2-upbit-trades` 의 `[STATS]` (recv/ch inserted/dropped/lag p50·p95) | 30초 |
-| Airflow DAG 9 | dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40, 실패 셀 REST 백필 포함) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(00:20) · backup_daily(01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) | UTC |
+| Airflow DAG 9 | dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40, 실패 셀 REST 백필 포함) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(07:00, 12-02 까지 00:20) · backup_daily(07:30, 12-02 까지 01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) | UTC |
 | 외부 감시 | `scripts/ops/heartbeat-push.sh` → Oracle cdc-watchdog (세 스트림 모두 0 일 때만 stale, 알림 카나리 26h 부재 → degraded) | 5분 |
 | 알림 카나리 | `alert_canary` DAG 가 실제 경로로 Slack 1건 → 마커 → heartbeat → 감시자 (`docs/06`) | 매일 07:10 UTC |
 | 관측 지표 | `scripts/observe/collect_metrics.sh` → `mp2.ops_metrics_5m` + CSV (v1 과 같은 단위: 5분 행수, lag p50/p95, 신선도, RSS, 디스크) | 5분 |

@@ -41,7 +41,7 @@ docs/02 §4 "거래소 대조" 는 7일 관찰에서 Binance 가 매일 4~156셀
 | export 재검증 binance/trades 11-30 | 288파일 20,624,515행 | **290파일(+조각 2) 20,628,450행(+3,935), 12,753셀 diff 0, 67초** → backup 수동으로 Oracle 사본 갱신 |
 
 ### 뒤따르는 일
-- 백필한 날의 컬럼형 Parquet·오프사이트 사본이 구식이 되는 문제(docs/09)는 Binance 에도 같다. 11-30 은 export 재실행 → backup 수동으로 갱신. **정규 순서 제안**: export_columnar 00:20 → 07:00, backup_daily 01:20 → 07:30 으로 옮겨 두 백필(Binance 00:40 안, Upbit 06:00) 뒤에 두기. 결정 대기.
+- 백필한 날의 컬럼형 Parquet·오프사이트 사본이 구식이 되는 문제(docs/09)는 Binance 에도 같다. 11-30 은 export 재실행 → backup 수동으로 갱신. **12-02 적용**: export_columnar 00:20 → 07:00, backup_daily 01:20 → 07:30 (docs/09 와 같은 결정).
 - 수집기가 자기 재시작 공백을 기록하지 않는 문제(docs/05)는 이 셀 단위 백필이 Binance 쪽에서는 흡수한다. Upbit 는 공백 단위라 배포 때 사람이 `collector_gaps` 에 넣고 있다 → 수집기 기동 시 "라이브 마지막 recv_ts ~ 지금" 을 reason=restart 로 기록하는 변경이 후보(전원 뽑기 리허설 전에 있으면 좋다). 결정 대기.
 
 
