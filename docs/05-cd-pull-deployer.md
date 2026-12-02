@@ -68,3 +68,14 @@ git push(main) ─CI─▶ test(모든 push) ─▶ changes(pipeline/**·Dockerf
 수정(`pipeline/collectors/base.py` + `filesink.last_recv_ms`): 기동 시 이 스트림의 **가장 최근 닫힌 조각의 마지막 봉투 recv_ts** 를 읽어, 지금과 1초 이상 차이면 `collector_gaps(conn='startup', reason='restart')` 1행. CH 가 아니라 파일을 보므로 CH 가 늦게 올라오는 정전 복구에서도 값이 맞고, 봉투가 곧 수집 기록이라는 원칙과도 같다. 비용은 조각 1개 gzip 읽기(호가 5분 조각 ~20MB, 1초 안). 테스트 `test_last_recv_ms_reads_newest_closed_chunk`.
 
 이 변경 자체가 pipeline/ 커밋이라 CD 가 자동 배포한다 - 새 컨테이너가 자기 배포 공백을 처음으로 스스로 적는지가 검증이다(아래).
+
+검증(12-02 12:20 세 번째 배포, 커밋 e731915 → CD 자동): 새 컨테이너 4개가 기동하며 스스로 적은 공백과, 라이브 raw 의 recv_ts 최대 간격을 나란히 놓으면
+
+| 스트림 | 스스로 적은 from_ts | 실제 마지막 recv_ts | 적은 길이 | 실제 길이 |
+|---|---|---|---|---|
+| upbit/trades | 12:20:06.314 | 12:20:06.314 | 1.75초 | 1.86초 |
+| upbit/orderbook | 06.841 | 06.841 | 1.46초 | 1.56초 |
+| binance/trades | 06.843 | 06.843 | 2.21초 | 2.47초 |
+| binance/depth | 06.850 | 06.850 | 1.48초 | 1.71초 |
+
+from_ts 는 네 스트림 모두 **밀리초까지 일치**(파일의 마지막 봉투 = 라이브의 마지막 행). to_ts 는 "기동 시각" 이라 첫 프레임 수신보다 0.1~0.26초 이르다 - 백필이 공백 양쪽에 2초 여유(SLACK_MS)를 두므로 덮인다. 이로써 배포·크래시·정전 공백이 사람 없이 레지스트리에 들어가고, upbit/trades 는 다음 날 06:00 백필이 메운다. 사람이 넣은 'deploy' 행 9건은 그대로 두었다(기록).
