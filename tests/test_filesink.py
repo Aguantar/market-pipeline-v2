@@ -138,3 +138,16 @@ def test_parquet_chunks_are_listed_and_read(tmp_path):
     assert envs[1]["recv_ts"] == recv and envs[1]["payload"]["한글"] == "ok"
     only_prev = filesink.list_chunks(raw_root, "upbit", "trades", from_ts_ms=h0 - 86_400_000, to_ts_ms=h0)
     assert [c.suffix for c in only_prev] == [".parquet"]
+
+
+def test_last_recv_ms_reads_newest_closed_chunk(tmp_path):
+    assert filesink.last_recv_ms(tmp_path, "upbit", "trades") is None
+    w = filesink.ChunkWriter(tmp_path, "upbit", "trades")
+    for ts in (1796040000000, 1796040000500):
+        w.write(envelope.make("upbit", "trades", {"cd": "KRW-BTC"}, recv_ts=ts))
+    w.close()
+    w2 = filesink.ChunkWriter(tmp_path, "upbit", "trades")
+    w2.write(envelope.make("upbit", "trades", {"cd": "KRW-BTC"}, recv_ts=1796043600000))   # 다음 시 디렉터리
+    w2.close()
+    assert filesink.last_recv_ms(tmp_path, "upbit", "trades") == 1796043600000
+    assert filesink.last_recv_ms(tmp_path, "upbit", "orderbook") is None   # 다른 스트림은 보지 않는다

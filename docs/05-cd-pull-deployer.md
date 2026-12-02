@@ -61,3 +61,10 @@ git push(main) ─CI─▶ test(모든 push) ─▶ changes(pipeline/**·Dockerf
 커밋 `fca353b`(pipeline/ 변경) push 11:54:01 → CI test 11:54:06~37, changes 11:54:07~12, build+push 11:54:40~11:55:05 → cron 11:55:01 의 mp2-cd 가 새 digest `b16819b58fe2` 감지 → pull+up 4초, 새 컨테이너 Started 11:55:07, 검증 81초, Slack 1건. **git push 에서 수집기 4개 교체까지 약 1분 10초**(push 11:54:01 → Started 11:55:07). 실제 수집 공백: upbit/trades 2.0초 / orderbook 1.6초 / binance/trades 2.3초 / depth 1.9초(첫 배포 1.5~3.3초와 같은 크기). 새 컨테이너 error 0·dropped 0·poison 0. 공백 4건은 `collector_gaps` reason='deploy' 로 기록.
 
 이제부터 `pipeline/**`·`Dockerfile.collector` 를 건드린 main 커밋은 곧 배포다. 수집기와 무관한 pipeline 파일(compact·backfill 등)을 바꿔도 이미지가 바뀌므로 재배포된다 - 공백 2~3초를 받아들이거나, CD 가 "수집기가 import 하는 파일만" 비교하게 좁히는 것이 다음 선택지.
+
+### 12-02 ② 재시작 공백 자동 기록
+배포 두 번(11:28·11:55)과 11-25 00:43 재배포의 공백을 전부 사람이 `collector_gaps` 에 넣었다. 수집기의 `record_gap` 은 **연결**이 끊긴 공백만 알고, **프로세스**가 끊긴 공백(배포·크래시·정전)은 기동 뒤의 자신이 모른다. 레지스트리에 없는 공백은 백필(docs/09)도 모른다 - 11-25 00시 2셀이 그 결과였다.
+
+수정(`pipeline/collectors/base.py` + `filesink.last_recv_ms`): 기동 시 이 스트림의 **가장 최근 닫힌 조각의 마지막 봉투 recv_ts** 를 읽어, 지금과 1초 이상 차이면 `collector_gaps(conn='startup', reason='restart')` 1행. CH 가 아니라 파일을 보므로 CH 가 늦게 올라오는 정전 복구에서도 값이 맞고, 봉투가 곧 수집 기록이라는 원칙과도 같다. 비용은 조각 1개 gzip 읽기(호가 5분 조각 ~20MB, 1초 안). 테스트 `test_last_recv_ms_reads_newest_closed_chunk`.
+
+이 변경 자체가 pipeline/ 커밋이라 CD 가 자동 배포한다 - 새 컨테이너가 자기 배포 공백을 처음으로 스스로 적는지가 검증이다(아래).

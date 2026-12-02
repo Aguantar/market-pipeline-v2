@@ -27,6 +27,7 @@ STALL_SEC = float(os.getenv("STALL_SEC", "30"))
 BACKOFF_MAX = float(os.getenv("BACKOFF_MAX_SEC", "60"))
 STATS_SEC = float(os.getenv("STATS_SEC", "30"))
 DATA_ROOT = os.getenv("MP2_DATA_ROOT", "/data/raw")
+RESTART_GAP_MIN_MS = int(os.getenv("RESTART_GAP_MIN_MS", "1000"))   # 기동 시 파일 마지막 recv_ts 와의 차이가 이 이상이면 collector_gaps(reason=restart)
 
 
 def ch_client():
@@ -173,6 +174,13 @@ async def run_collector(sinks: list[Sink], conns: list[Connection], stop: asynci
         recovered = filesink.recover_tmp(DATA_ROOT, s.source, s.stream)
         if recovered:
             log.info("%s/%s: recovered %d tmp chunk(s) from previous run", s.source, s.stream, len(recovered))
+        # 재시작 공백: 이전 실행이 파일에 마지막으로 적은 recv_ts ~ 지금. 배포·크래시·정전 공백은 연결이 아니라 프로세스가 끊긴 것이라
+        # 연결 쪽 record_gap 이 모른다(12-02 배포 두 번은 사람이 넣었다). 파일을 보므로 CH 와 무관하게 안다.
+        last = filesink.last_recv_ms(DATA_ROOT, s.source, s.stream)
+        now = envelope.now_ms()
+        if last and now - last >= RESTART_GAP_MIN_MS:
+            s.record_gap("startup", last, now, "restart")
+            log.info("%s/%s: restart gap %.1fs recorded (last file recv_ts %s)", s.source, s.stream, (now - last) / 1000, _dt(last).isoformat())
     tasks = [asyncio.create_task(c.run()) for c in conns]
     last_stats = time.monotonic()
     last_periodic = {i: time.monotonic() for i in range(len(periodic or []))}

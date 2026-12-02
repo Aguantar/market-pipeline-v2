@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 import io
 import os
 import time
@@ -222,6 +223,25 @@ def iter_envelopes(paths: list[Path], from_ts_ms: int | None = None, to_ts_ms: i
             if to_ts_ms is not None and ts >= to_ts_ms:
                 continue
             yield env
+
+
+def last_recv_ms(root: str | Path, source: str, stream: str) -> int | None:
+    """이 스트림이 파일에 마지막으로 적은 봉투의 recv_ts(ms). 기동 시 "이전 실행이 어디까지 받았나" 를 CH 없이 파일로 안다(재시작 공백 기록용).
+    가장 최근 닫힌 조각(디렉터리·이름 정렬) 하나만 읽는다. 조각이 없거나 읽을 줄이 없으면 None."""
+    base = Path(root) / source / stream
+    if not base.exists():
+        return None
+    chunks = sorted(base.glob("dt=*/hour=*/part-*.jsonl.gz"))
+    for p in reversed(chunks):
+        last = None
+        for ln in iter_lines_gz(p):
+            last = ln
+        if last:
+            try:
+                return int(json.loads(last)["recv_ts"])
+            except (ValueError, KeyError, TypeError):
+                return None
+    return None
 
 
 def recover_tmp(root: str | Path, source: str, stream: str) -> list[Path]:
