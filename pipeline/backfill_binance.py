@@ -90,7 +90,7 @@ def to_envelope(symbol: str, t: dict) -> dict:
 
 def bad_cells(client, day: date) -> list[tuple[str, datetime, int, int]]:
     rows = client.query(
-        "SELECT symbol, hour_utc, ex_n, ours_n FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = %(d)s AND ex_n > 0 AND ratio_pct < 99 ORDER BY hour_utc, symbol",
+        "SELECT symbol, hour_utc, ex_n, ours_n FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = %(d)s AND cell_status = 'below' ORDER BY hour_utc, symbol",   # unrecoverable(상폐·BREAK)은 요청하지 않는다, docs/11
         parameters={"d": day}).result_rows
     return [(r[0], r[1].replace(tzinfo=timezone.utc), int(r[2]), int(r[3])) for r in rows]
 

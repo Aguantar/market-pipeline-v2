@@ -13,3 +13,4 @@ sources:
     tables:
       - name: upbit_hourly_candles
       - name: binance_hourly_candles
+      - name: market_listing

@@ -55,16 +55,18 @@ def fetch_candles(**context) -> dict:
 def summarize(**context) -> dict:
     from hooks.clickhouse_hook import ClickHouseHook
     day = _target(context); h = ClickHouseHook()
-    agg = h.get_first(f"SELECT round(100*sum(ch_vol)/sum(candle_vol),2) AS weighted_pct, count() AS cells, countIf(ratio_pct < {LOSS_THRESHOLD_PCT}) AS cells_below, uniqExact(market) AS markets "
+    # cell_status (docs/11): below = 유실(실패), unrecoverable = 상폐·미상장 마켓(종목 마스터) - 알림 본문에 수만 적고 실패로 치지 않는다
+    agg = h.get_first(f"SELECT round(100*sum(ch_vol)/sum(candle_vol),2) AS weighted_pct, count() AS cells, countIf(cell_status = 'below') AS cells_below, "
+                      f"countIf(cell_status = 'unrecoverable') AS cells_unrecoverable, uniqExact(market) AS markets "
                       f"FROM mp2.int_upbit_reconcile_hourly WHERE toDate(hour_utc) = '{day}' AND candle_vol > 0") or {}
     worst = h.get_records(f"SELECT market, hour_utc, round(ratio_pct,2) AS ratio_pct, ch_n FROM mp2.int_upbit_reconcile_hourly "
-                          f"WHERE toDate(hour_utc) = '{day}' AND candle_vol > 0 AND ratio_pct < {LOSS_THRESHOLD_PCT} ORDER BY ratio_pct LIMIT 10")
+                          f"WHERE toDate(hour_utc) = '{day}' AND cell_status = 'below' ORDER BY ratio_pct LIMIT 10")
     dbt_failed = context["dag_run"].get_task_instance("dbt_reconcile").state != "success"
     result = {"date": day, **agg, "worst": worst, "dbt_failed": dbt_failed}
     context["ti"].log.info("reconcile summary: %s", result)
     if dbt_failed or int(agg.get("cells_below") or 0) > 0:
         send_health_alert([{"name": "reconcile_upbit", "status": "critical",   # 플러그인 계약은 name/message (11-25 KeyError 재발 지점)
-                            "message": f"{day} 가중 {agg.get('weighted_pct')}% · 셀 {agg.get('cells')} 중 {agg.get('cells_below')} 유실 · worst {worst[:3]}"}])
+                            "message": f"{day} 가중 {agg.get('weighted_pct')}% · 셀 {agg.get('cells')} 중 {agg.get('cells_below')} 유실, 복구불가(상폐) {agg.get('cells_unrecoverable')} · worst {worst[:3]}"}])
         raise RuntimeError("reconcile failed - see int_upbit_reconcile_hourly")
     return result
 

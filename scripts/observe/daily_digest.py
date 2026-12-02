@@ -108,8 +108,8 @@ def main() -> int:
         runs = airflow_runs(d, since)
         n_ok = sum(1 for _, st in runs if st == "success"); n_bad = sum(1 for _, st in runs if st == "failed")
         dag_lines.append(f"| {d} | {len(runs)} | {n_ok} | {n_bad} |")
-    recon = ch("SELECT 'upbit', count(), countIf(ratio_pct < 99), round(100*sum(ch_vol)/sum(candle_vol), 3) FROM mp2.int_upbit_reconcile_hourly WHERE toDate(hour_utc) = yesterday() AND candle_vol > 0 "
-               "UNION ALL SELECT 'binance', count(), countIf(ratio_pct < 99), round(100*sum(ours_n)/sum(ex_n), 3) FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = yesterday() AND ex_n > 0")
+    recon = ch("SELECT 'upbit', count(), countIf(cell_status = 'below'), round(100*sum(ch_vol)/sum(candle_vol), 3), countIf(cell_status = 'unrecoverable') FROM mp2.int_upbit_reconcile_hourly WHERE toDate(hour_utc) = yesterday() AND candle_vol > 0 "
+               "UNION ALL SELECT 'binance', count(), countIf(cell_status = 'below'), round(100*sum(ours_n)/sum(ex_n), 3), countIf(cell_status = 'unrecoverable') FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = yesterday() AND ex_n > 0")
     comp = ch("SELECT engine, stream, out_rows, round(out_bytes/1048576), verified, round(seconds), round(peak_mem_mb) FROM mp2.compaction_runs WHERE day = yesterday() ORDER BY run_at")
     inc = ch("SELECT severity, component, count() FROM mp2.pipeline_incidents WHERE detected_at >= now() - INTERVAL 24 HOUR GROUP BY 1, 2 ORDER BY 1, 2")
 
@@ -129,8 +129,8 @@ def main() -> int:
           f"위반 {viol} / 점검 {len(checks)}. 합격선 docs/01 §5, 임계 docs/04 §2(초안).", "",
           "| 점검 | 판정 | 근거 |", "|---|---|---|", *[f"| {a} | {b} | {c} |" for a, b, c in checks], "",
           "## 일주기 DAG (24h)", "", "| DAG | run | success | failed |", "|---|---|---|---|", *dag_lines, "",
-          "## 거래소 대조 (어제)", "", "| 거래소 | 셀 | <99% | 가중 % |", "|---|---|---|---|",
-          *[f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} |" for r in recon], "",
+          "## 거래소 대조 (어제)", "", "| 거래소 | 셀 | 유실(<99%) | 가중 % | 복구불가(상폐) |", "|---|---|---|---|---|",
+          *[f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} |" for r in recon], "",
           "## 컬럼형 export (어제, compaction_runs)", "", "| engine | stream | rows | MiB | verified | s | peak MB |", "|---|---|---|---|---|---|---|",
           *[f"| {' | '.join(r)} |" for r in comp], "",
           "## incidents (24h)", "", "| severity | component | n |", "|---|---|---|", *([f"| {' | '.join(r)} |" for r in inc] or ["| - | - | 0 |"]), "",

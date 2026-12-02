@@ -65,12 +65,13 @@ def backfill_cells(**context) -> dict:
 def summarize(**context) -> dict:
     from hooks.clickhouse_hook import ClickHouseHook
     day = _target(context); h = ClickHouseHook()
-    agg = h.get_first(f"SELECT round(100*sum(ours_n)/sum(ex_n),3) AS weighted_pct, count() AS cells, countIf(ratio_pct < 99) AS cells_below, countIf(ours_n = 0) AS no_rows "
-                      f"FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = '{day}' AND ex_n > 0") or {}
+    agg = h.get_first(f"SELECT round(100*sum(ours_n)/sum(ex_n),3) AS weighted_pct, count() AS cells, countIf(cell_status = 'below') AS cells_below, "
+                      f"countIf(cell_status = 'unrecoverable') AS cells_unrecoverable, countIf(ours_n = 0) AS no_rows "
+                      f"FROM mp2.int_binance_reconcile_hourly WHERE toDate(hour_utc) = '{day}' AND ex_n > 0") or {}   # cell_status: docs/11
     context["ti"].log.info("binance reconcile %s: %s", day, agg)
     if int(agg.get("cells_below") or 0) > 0:
         send_health_alert([{"name": "reconcile_binance", "status": "critical",   # 플러그인 계약은 name/message (11-25 KeyError 재발 지점)
-                            "message": f"{day} 가중 {agg.get('weighted_pct')}% · 셀 {agg.get('cells')} 중 {agg.get('cells_below')} <99%"}])
+                            "message": f"{day} 가중 {agg.get('weighted_pct')}% · 셀 {agg.get('cells')} 중 {agg.get('cells_below')} <99% (백필 뒤에도 남음), 복구불가 {agg.get('cells_unrecoverable')}"}])
     return agg
 
 
