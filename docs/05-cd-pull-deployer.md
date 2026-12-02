@@ -56,3 +56,8 @@ git push(main) ─CI─▶ test(모든 push) ─▶ changes(pipeline/**·Dockerf
 - "첫 STATS 32초" 는 측정 해상도가 STATS 주기(30초)에 묶인 값이고 실제 공백은 2~3초다. 배포기 보고를 **첫 수신 프레임 시각**으로 바꾸면 해상도가 올라간다 - 다음 수정 후보.
 - 공백 2~3초는 재접속 1회와 같은 크기. 네 공백을 `collector_gaps` 에 `reason='deploy'` 로 적어 두었다(수집기는 자기 재시작 공백을 모른다). upbit/trades 는 12-03 06:00 백필 DAG 가 메운다(docs/09).
 - 롤백 경로는 아직 실전 미검증. 검증 실패를 일부러 내는 리허설(예: VERIFY_SEC 을 5초로 줄여 STATS 전에 판정)은 필요할 때 한다.
+
+### 12-02 11:55 두 번째 배포 - 사람 손 없이 끝까지
+커밋 `fca353b`(pipeline/ 변경) push 11:54:01 → CI test 11:54:06~37, changes 11:54:07~12, build+push 11:54:40~11:55:05 → cron 11:55:01 의 mp2-cd 가 새 digest `b16819b58fe2` 감지 → pull+up 4초, 새 컨테이너 Started 11:55:07, 검증 81초, Slack 1건. **git push 에서 수집기 4개 교체까지 약 1분 10초**(push 11:54:01 → Started 11:55:07). 실제 수집 공백: upbit/trades 2.0초 / orderbook 1.6초 / binance/trades 2.3초 / depth 1.9초(첫 배포 1.5~3.3초와 같은 크기). 새 컨테이너 error 0·dropped 0·poison 0. 공백 4건은 `collector_gaps` reason='deploy' 로 기록.
+
+이제부터 `pipeline/**`·`Dockerfile.collector` 를 건드린 main 커밋은 곧 배포다. 수집기와 무관한 pipeline 파일(compact·backfill 등)을 바꿔도 이미지가 바뀌므로 재배포된다 - 공백 2~3초를 받아들이거나, CD 가 "수집기가 import 하는 파일만" 비교하게 좁히는 것이 다음 선택지.
