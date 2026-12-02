@@ -69,6 +69,6 @@ scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
 tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치)
 ```
 
-## 지금 상태 (2026-11-27)
+## 지금 상태 (2026-12-02)
 
-1주차 구현이 전부 가동 중입니다. **7일 무변경 관찰**은 2026-11-25 10:25:33 UTC 에 재시작해(관찰 중 결함 11건 발견·11건 수정, `docs/02` §7) 12-02 까지이며, 이 기간에는 수집기·ClickHouse·Airflow 를 재시작하지 않습니다. 관찰 뒤에 할 것: 전원 뽑기 리허설, `docs/02` v2 열, Upbit REST 백필(#7), `exercise/schema-v2` 브랜치 반영, 원본 JSONL 7.1GB/일의 보존 기간 결정(`docs/01` §8).
+**7일 무변경 관찰이 끝났습니다.** 2026-11-25 10:25:33 ~ 12-02 10:25:33 UTC 동안 수집기 4개·ClickHouse·Airflow 를 한 번도 재시작하지 않았고 critical 0건이었습니다. 합격선 8개 중 6개 통과, 2개 미달(호스트 메모리 꼬리 max 5.8GB, 거래소 대조 셀 기준 - Binance 재접속 공백)입니다. 숫자는 `docs/02` §1~§4 의 "v2 7일" 열과 §7 판정에 있습니다. 관찰 중 결함 11건을 찾아 전부 수정했습니다(`docs/02` §7). 다음에 할 것: CD `MODE=deploy` 전환과 수집기 이미지 교체, Binance 체결 백필, `exercise/schema-v2` 머지(`docs/03`), 전원 뽑기 리허설.

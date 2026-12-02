@@ -7,7 +7,7 @@ v1 종료 뒤 미니PC 에 남은 상태 중 백업이 없던 것 둘(my-postgre
 |---|---|---|---|
 | `my-postgres` | blood_db 62MB·metabase 30MB·icepush 7MB·postgres 7MB (계정 calme) | 백업 없음. 11-23 games pg_dump 1회만 | 매일 01:40 UTC `pg_dumpall --clean --if-exists` gzip → Oracle, 14일 |
 | `/etc/caddy` | Caddyfile + .bak 11개(05-10~11-23) | 백업 없음, 이력은 .bak 파일명 | **git 이력**(`~/minipc-config`, GitHub 비공개) + 매일 tar → Oracle |
-| Oracle `/mnt/backup` 자체 | v1 final 29GB, mp2 Parquet, minipc-final 등 - 블록 볼륨 1개(147GB 중 111GB) | 사본 1개 | v2 컬럼형 Parquet 최근 7일을 Object Storage(Always Free 20GB)에 2차 사본 - §3 |
+| Oracle `/mnt/backup` 자체 | v1 final 29GB, mp2 Parquet, minipc-final 등 - 블록 볼륨 1개(147GB 중 111GB → 12-02 v1 full_20261119·incr_1120~1123 36GB 삭제 뒤 90GB) | 사본 1개 | v2 컬럼형 Parquet 최근 7일을 Object Storage(Always Free 20GB)에 2차 사본 - §3 |
 
 ## 2. 호스트 백업 `scripts/ops/backup-host.sh` (cron 01:40 UTC)
 - Airflow 컨테이너에는 docker 소켓이 없어 DAG 로는 `docker exec my-postgres` 를 못 한다 → 호스트 cron. 백업 대상이 호스트 것이니 호스트가 맞다.
