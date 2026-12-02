@@ -44,7 +44,7 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 | 무엇 | 어디 | 주기 |
 |---|---|---|
 | 수집기 상태 | `docker logs mp2-upbit-trades` 의 `[STATS]` (recv/ch inserted/dropped/lag p50·p95) | 30초 |
-| Airflow DAG 9 | dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(00:20) · backup_daily(01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) | UTC |
+| Airflow DAG 9 | dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40, 실패 셀 REST 백필 포함) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(00:20) · backup_daily(01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) | UTC |
 | 외부 감시 | `scripts/ops/heartbeat-push.sh` → Oracle cdc-watchdog (세 스트림 모두 0 일 때만 stale, 알림 카나리 26h 부재 → degraded) | 5분 |
 | 알림 카나리 | `alert_canary` DAG 가 실제 경로로 Slack 1건 → 마커 → heartbeat → 감시자 (`docs/06`) | 매일 07:10 UTC |
 | 관측 지표 | `scripts/observe/collect_metrics.sh` → `mp2.ops_metrics_5m` + CSV (v1 과 같은 단위: 5분 행수, lag p50/p95, 신선도, RSS, 디스크) | 5분 |
@@ -59,16 +59,16 @@ v2 파이프라인 컨테이너 8개 약 2.2GB(11-24 측정; v1 은 23개 약 10
 pipeline/        envelope · filesink(조각 회전·fsync·복구) · chsink(배처) · schema(표·멱등 키) · sql_parse(파서 단일 출처) · parse(파이썬 참조 파서)
 pipeline/collectors/  base(Sink·Connection·gap 기록) · upbit · binance
 pipeline/rebuild/     파일 → 재구성 → 셀 대조        pipeline/compact.py  하루치 컬럼형 Parquet + 대조        pipeline/parity.py  파서 동치
-pipeline/backfill_upbit.py  재접속 공백을 Upbit REST 로 메움 - 봉투 경로(파일 조각 + envelopes) 그대로 (docs/09)
+pipeline/backfill_upbit.py  재접속 공백을 Upbit REST 로 메움 (docs/09)    pipeline/backfill_binance.py  대조 실패 셀을 Binance REST 로 메움 (docs/10)    backfill_common.py  둘의 봉투 경로(조각 + envelopes)
 clickhouse/ddl/  001 raw · 002 reference(캔들) · 003 ops(incidents) · 004 compaction_runs · 005 envelopes+MV(생성) · 006 ops_metrics · 007 backfill_runs
 dbt/             staging 4 · intermediate 5 · quality 4 · tests
 airflow/dags/    위 DAG 9 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
 scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
-tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치)
+tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치) · backfill(매핑·조각·페이지)
 ```
 
 ## 지금 상태 (2026-12-02)
 
-**7일 무변경 관찰이 끝났습니다.** 2026-11-25 10:25:33 ~ 12-02 10:25:33 UTC 동안 수집기 4개·ClickHouse·Airflow 를 한 번도 재시작하지 않았고 critical 0건이었습니다. 합격선 8개 중 6개 통과, 2개 미달(호스트 메모리 꼬리 max 5.8GB, 거래소 대조 셀 기준 - Binance 재접속 공백)입니다. 숫자는 `docs/02` §1~§4 의 "v2 7일" 열과 §7 판정에 있습니다. 관찰 중 결함 11건을 찾아 전부 수정했습니다(`docs/02` §7). 12-02 11:28 UTC 에 CD 를 `MODE=deploy` 로 바꾸고 수집기 4개를 GHCR 이미지로 교체했습니다(실제 수집 공백 1.5~3.3초, `docs/05`). 다음에 할 것: Binance 체결 백필, `exercise/schema-v2` 머지(`docs/03`), 전원 뽑기 리허설.
+**7일 무변경 관찰이 끝났습니다.** 2026-11-25 10:25:33 ~ 12-02 10:25:33 UTC 동안 수집기 4개·ClickHouse·Airflow 를 한 번도 재시작하지 않았고 critical 0건이었습니다. 합격선 8개 중 6개 통과, 2개 미달(호스트 메모리 꼬리 max 5.8GB, 거래소 대조 셀 기준 - Binance 재접속 공백)입니다. 숫자는 `docs/02` §1~§4 의 "v2 7일" 열과 §7 판정에 있습니다. 관찰 중 결함 11건을 찾아 전부 수정했습니다(`docs/02` §7). 12-02 11:28 UTC 에 CD 를 `MODE=deploy` 로 바꾸고 수집기 4개를 GHCR 이미지로 교체했습니다(실제 수집 공백 1.5~3.3초, `docs/05`). 같은 날 Binance 대조 실패 셀을 메우는 REST 백필을 reconcile_binance 에 넣었습니다(11-30 156 → 0셀, `docs/10`). 다음에 할 것: `exercise/schema-v2` 머지(`docs/03`), 전원 뽑기 리허설.

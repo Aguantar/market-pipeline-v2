@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import gzip
 import json
 import logging
 import os
@@ -22,6 +21,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import envelope
+from .backfill_common import count_existing, insert_live, write_chunk
 
 log = logging.getLogger("backfill")
 API = "https://api.upbit.com/v1/trades/ticks"
@@ -89,25 +89,6 @@ def to_envelope(t: dict) -> dict:
     return envelope.make(SOURCE, STREAM, payload, recv_ts=ts)
 
 
-def write_chunk(data_root: Path, gap_from_ms: int, envs: list[dict]) -> Path:
-    d = datetime.fromtimestamp(gap_from_ms / 1000, tz=timezone.utc)
-    out_dir = data_root / "raw" / SOURCE / STREAM / f"dt={d:%Y-%m-%d}" / f"hour={d:%H}"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    final = out_dir / f"part-{gap_from_ms}-9000.jsonl.gz"
-    tmp = final.with_suffix(".gz.tmp")
-    with gzip.open(tmp, "wb", compresslevel=6) as f:
-        for e in sorted(envs, key=lambda e: (e["recv_ts"], e["payload"]["sid"])):
-            f.write(envelope.dumps(e))
-        f.flush(); os.fsync(f.fileno())
-    os.replace(tmp, final)
-    dfd = os.open(out_dir, os.O_RDONLY)
-    try:
-        os.fsync(dfd)
-    finally:
-        os.close(dfd)
-    return final
-
-
 def markets(client) -> list[str]:
     return [r[0] for r in client.query("SELECT DISTINCT market FROM mp2.raw_upbit_trades WHERE trade_ts >= now() - INTERVAL 7 DAY ORDER BY market").result_rows]
 
@@ -117,24 +98,6 @@ def gaps_for_day(client, day: date) -> list[tuple[datetime, datetime, str]]:
         "SELECT from_ts, to_ts, reason FROM mp2.collector_gaps WHERE source = %(s)s AND stream = %(t)s AND toDate(from_ts) = %(d)s ORDER BY from_ts",
         parameters={"s": SOURCE, "t": STREAM, "d": day}).result_rows
     return [(r[0].replace(tzinfo=timezone.utc), r[1].replace(tzinfo=timezone.utc), r[2]) for r in rows]
-
-
-def count_existing(client, envs: list[dict]) -> int:
-    if not envs:
-        return 0
-    keys = [(e["payload"]["cd"], e["payload"]["sid"]) for e in envs]
-    total = 0
-    for i in range(0, len(keys), 5000):
-        part = keys[i:i + 5000]
-        total += int(client.query("SELECT count() FROM mp2.raw_upbit_trades FINAL WHERE (market, sequential_id) IN %(k)s", parameters={"k": part}).result_rows[0][0])
-    return total
-
-
-def insert_live(client, envs: list[dict]) -> None:
-    rows = [(e["source"], e["stream"], e["schema_version"], datetime.fromtimestamp(e["recv_ts"] / 1000, tz=timezone.utc),
-             json.dumps(e["payload"], ensure_ascii=False, separators=(",", ":"))) for e in envs]
-    for i in range(0, len(rows), 5000):
-        client.insert("envelopes", rows[i:i + 5000], column_names=["source", "stream", "schema_version", "recv_ts", "payload"])
 
 
 def backfill_gap(client, data_root: Path, gap_from: datetime, gap_to: datetime, mkts: list[str], dry_run: bool = False) -> dict:
@@ -158,10 +121,10 @@ def backfill_gap(client, data_root: Path, gap_from: datetime, gap_to: datetime, 
     for e in envs:
         uniq[(e["payload"]["cd"], e["payload"]["sid"])] = e
     envs = list(uniq.values())
-    existing = count_existing(client, envs) if envs else 0
+    existing = count_existing(client, 'raw_upbit_trades', ('market', 'sequential_id'), [(e['payload']['cd'], e['payload']['sid']) for e in envs])
     chunk = ""
     if envs and not dry_run and status != "failed":
-        chunk = str(write_chunk(data_root, int(gap_from.timestamp() * 1000), envs))
+        chunk = str(write_chunk(data_root, SOURCE, STREAM, int(gap_from.timestamp() * 1000), 9000, envs, lambda e: (e['recv_ts'], e['payload']['sid'])))
         insert_live(client, envs)
     res = {"gap_from": gap_from.isoformat(), "gap_to": gap_to.isoformat(), "markets": len(mkts), "requests": requests, "rows_fetched": len(envs),
            "rows_new": len(envs) - existing, "skipped": skipped, "chunk": chunk, "seconds": round(time.monotonic() - t0, 1), "status": status, "note": note, "dry_run": dry_run}
