@@ -15,3 +15,5 @@ models:
       +materialized: table
     quality:
       +materialized: table
+    marts:
+      +materialized: table       # 바깥에서 읽는 요약 표 (docs/12)
