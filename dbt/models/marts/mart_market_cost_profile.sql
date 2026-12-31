@@ -10,6 +10,7 @@ WITH m AS (
 )
 SELECT
     market,
+    toDate({{ run_anchor() }}) AS as_of_day,                                   -- 이 평소 값의 기준일 (이력 표 mart_market_cost_profile_history 의 키)
     toDate(min(window_start)) AS from_day, toDate(max(window_start)) AS to_day,
     toUInt32(uniqExact(window_start)) AS minutes,
     median(mid_avg) AS mid_p50,
