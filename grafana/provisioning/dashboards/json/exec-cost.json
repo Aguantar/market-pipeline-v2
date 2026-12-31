@@ -1,0 +1,1320 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "id": null,
+  "uid": "mp2-exec-cost",
+  "title": "체결 비용 · 종목별 유동성",
+  "tags": [
+    "mp2",
+    "exec-cost"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "Asia/Seoul",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "market",
+        "label": "종목",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "mp2-clickhouse"
+        },
+        "query": "SELECT market FROM mp2.mart_market_cost_profile ORDER BY market",
+        "refresh": 1,
+        "sort": 0,
+        "current": {
+          "text": "KRW-BTC",
+          "value": "KRW-BTC",
+          "selected": true
+        },
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 20,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**체결 비용** = 시장가로 살 때 화면 가격(중간가)보다 불리하게 체결되는 정도. 스프레드 비용 + 호가를 먹는 비용.  위 숫자와 아래 표 2개는 **매시 05분(UTC) 갱신**(직전 60분), 종목 그래프 3개는 **원본을 바로 읽는 실시간**. 계산값은 호가 스냅샷 기준이라 실제 체결의 약 16% 는 그 사이 호가가 바뀌어 어긋난다(docs/12 §12)."
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "⚠ 지금 평소보다 넓은 종목 (스프레드 1.5배 초과)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Markets (모니터링 종목)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 5,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "locale",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT count() AS markets FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "스프레드 비용 중앙값 (지금)",
+      "description": "종목 중앙값. 반 스프레드 = 한 번 살 때 내는 몫.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 10,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT median(half_spread_bp) / 100 AS spread_pct FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "1,000만 원 매수 비용 중앙값 (지금)",
+      "description": "스프레드 비용 + 호가 비용. 15단계로 1,000만 원을 채운 스냅샷 기준.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 14,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT medianIf(buy_cost_bp_10m, isFinite(buy_cost_bp_10m)) / 100 AS cost_pct FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "순위 표 갱신 후 경과",
+      "description": "매시 05분 갱신. 75분을 넘으면 주황, 130분을 넘으면 빨강.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 19,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 4500
+              },
+              {
+                "color": "red",
+                "value": 7800
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT dateDiff('second', max(computed_at), now()) AS age FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "$market 스프레드 비용 (실시간) | 🔴 빨간 점선 = 평소의 1.5배",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 6
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "now"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#3274D9",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "지금"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usual"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "평소 (14일 중앙값)"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wide_line"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "평소의 1.5배"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    6
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT $__timeInterval(ts) AS time, avg((best_ask - best_bid) / mid * 100 / 2) AS now, (SELECT half_spread_bp_p50 / 100 FROM mp2.mart_market_cost_profile WHERE market = '${market}') AS usual, usual * 1.5 AS wide_line FROM mp2.stg_upbit_orderbook WHERE market = '${market}' AND $__timeFilter(ts) GROUP BY time ORDER BY time",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "$market 금액별 매수 비용 (지금, 직전 60분)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "stacking": "normal",
+        "xField": "size",
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#3274D9",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 비용"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "depth"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#E02F44",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "호가 비용"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT t.1 AS size, t.2 AS spread, t.3 AS depth FROM (SELECT arrayJoin([('300만 원', half_spread_bp / 100, buy_depth_bp_3m / 100), ('1,000만 원', half_spread_bp / 100, buy_depth_bp_10m / 100), ('3,000만 원', half_spread_bp / 100, buy_depth_bp_30m / 100)]) AS t FROM mp2.mart_market_cost_now WHERE market = '${market}')",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "$market 1,000만 원 매수 비용 (실시간)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 15,
+            "gradientMode": "scheme",
+            "lineWidth": 2
+          },
+          "decimals": 3,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "1,000만 원 매수 비용"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "WITH arrayMap((p, s) -> p * s, ask_prices, ask_sizes) AS c, arrayCumSum(c) AS cum, arrayMap((ci, cu) -> least(ci, greatest(10000000 - (cu - ci), 0)), c, cum) AS take SELECT $__timeInterval(ts) AS time, avgIf((arraySum(take) / arraySum(arrayMap((t, p) -> t / p, take, ask_prices)) / mid - 1) * 100, cum[-1] >= 10000000) AS cost FROM mp2.stg_upbit_orderbook WHERE market = '${market}' AND $__timeFilter(ts) GROUP BY time ORDER BY time",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "$market 15단계 호가 잔량 (원)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 12,
+        "y": 14
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
+          "unit": "currencyKRW",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ask_krw"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "매도 호가 (살 때 먹는 쪽)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bid_krw"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "매수 호가 (팔 때 먹는 쪽)"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT $__timeInterval(ts) AS time, avg(arraySum(arrayMap((p, s) -> p * s, ask_prices, ask_sizes))) AS ask_krw, avg(arraySum(arrayMap((p, s) -> p * s, bid_prices, bid_sizes))) AS bid_krw FROM mp2.stg_upbit_orderbook WHERE market = '${market}' AND $__timeFilter(ts) GROUP BY time ORDER BY time",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "호가 수집",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 3,
+        "x": 21,
+        "y": 14
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "index": 0,
+                  "text": "🔴 STALE"
+                },
+                "1": {
+                  "index": 1,
+                  "text": "🟢 LIVE"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT if(max(recv_ts) >= now() - INTERVAL 5 MINUTE, 1, 0) AS status FROM mp2.raw_upbit_orderbook WHERE ts >= now() - INTERVAL 30 MINUTE",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "지금 평소보다 비싼 종목 (직전 60분, 스프레드 배수 순)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "평소 대비 배수"
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "x"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "평소 대비 배수"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1.5
+                    },
+                    {
+                      "color": "dark-red",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread_now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 비용 (지금)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread_usual"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 비용 (평소)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cost10_now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "1,000만 매수 비용 (지금)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cost10_usual"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "1,000만 매수 비용 (평소)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tick_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "호가 한 칸"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mid_last"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyKRW"
+              },
+              {
+                "id": "displayName",
+                "value": "가격"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "driver"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "스프레드를 정하는 것"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "tick_bound": {
+                        "text": "호가 단위",
+                        "index": 0
+                      },
+                      "liquidity": {
+                        "text": "유동성",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last FROM mp2.mart_market_cost_now WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "종목별 평소 비용 (최근 14일, 매일 00:30 UTC 갱신)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "스프레드 비용"
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 비용"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spread_p90"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 비용 (나쁜 10%)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tick_pct"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "호가 한 칸"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticks"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "displayName",
+                "value": "스프레드 칸 수"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d3"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "호가 비용 300만"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d10"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "호가 비용 1,000만"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d30"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "displayName",
+                "value": "호가 비용 3,000만"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wide"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "displayName",
+                "value": "평소보다 넓었던 시간"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max_krw"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyKRW"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "displayName",
+                "value": "15단계로 답할 수 있는 최대 금액"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mid"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyKRW"
+              },
+              {
+                "id": "displayName",
+                "value": "가격"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "driver"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "스프레드를 정하는 것"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "tick_bound": {
+                        "text": "호가 단위",
+                        "index": 0
+                      },
+                      "liquidity": {
+                        "text": "유동성",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT market, mid_p50 AS mid, half_spread_bp_p50 / 100 AS spread, half_spread_bp_p90 / 100 AS spread_p90, tick_bp_p50 / 100 AS tick_pct, spread_ticks_p50 AS ticks, spread_driver AS driver, buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw FROM mp2.mart_market_cost_profile ORDER BY half_spread_bp_p50 DESC",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

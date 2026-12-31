@@ -1,0 +1,19 @@
+apiVersion: 1
+
+datasources:
+  - name: ClickHouse
+    type: grafana-clickhouse-datasource
+    uid: mp2-clickhouse
+    access: proxy
+    isDefault: true
+    jsonData:
+      host: clickhouse
+      port: 9000
+      protocol: native
+      defaultDatabase: mp2
+      # grafana_ro: mp2.* SELECT 만. 계정 설정으로 쿼리당 메모리 600MB · 20초 · 2스레드 한도(수집·dbt 를 밀어내지 않게).
+      # readonly=1 은 주지 않는다 - 플러그인이 세션 설정을 걸어 500 이 난다(v1 에서 확인). 쓰기 차단은 GRANT 로 한다.
+      username: grafana_ro
+    secureJsonData:
+      password: $CH_GRAFANA_PASSWORD
+    editable: false

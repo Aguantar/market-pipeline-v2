@@ -61,10 +61,11 @@ pipeline/collectors/  base(Sink·Connection·gap 기록) · upbit · binance
 pipeline/rebuild/     파일 → 재구성 → 셀 대조        pipeline/compact.py  하루치 컬럼형 Parquet + 대조        pipeline/parity.py  파서 동치        pipeline/recompress.py  지난 원문 조각 gzip → zstd(해시가 같을 때만 교체)
 pipeline/backfill_upbit.py  재접속 공백을 Upbit REST 로 메움 (docs/09)    pipeline/backfill_binance.py  대조 실패 셀을 Binance REST 로 메움 (docs/10)    backfill_common.py  둘의 봉투 경로(조각 + envelopes)
 clickhouse/ddl/  001 raw · 002 reference(캔들) · 003 ops(incidents) · 004 compaction_runs · 005 envelopes+MV(생성) · 006 ops_metrics · 007 backfill_runs · 008 market_listing(종목 마스터)
-dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status, 체결 비용 int_upbit_exec_cost_1m 포함) · marts 1(mart_market_cost_profile, docs/12) · quality 5 · tests
+dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status, 체결 비용 int_upbit_exec_cost_1m 포함) · marts 2(mart_market_cost_profile · mart_market_cost_now, docs/12) · quality 5 · tests
 airflow/dags/    위 DAG 11 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
+grafana/         체결 비용 화면(대시보드 1개 + ClickHouse 데이터소스, 127.0.0.1:3000, docs/12 §13)
 scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
 tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치) · backfill(매핑·조각·페이지)
 ```
