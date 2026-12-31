@@ -68,7 +68,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
+        "w": 4,
         "x": 0,
         "y": 2
       },
@@ -121,18 +121,18 @@
       ]
     },
     {
-      "id": 1,
+      "id": 13,
       "type": "stat",
-      "title": "모니터링 종목",
-      "description": "",
+      "title": "오늘 수집 (체결 + 호가)",
+      "description": "오늘 0시(KST)부터 수집한 Upbit 체결 건수 + 호가 스냅샷 수. 매시 05분 갱신.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 5,
+        "w": 4,
+        "x": 4,
         "y": 2
       },
       "options": {
@@ -158,7 +158,7 @@
               }
             ]
           },
-          "unit": "locale",
+          "unit": "suffix:만 건",
           "decimals": 0
         },
         "overrides": []
@@ -169,7 +169,64 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT count() AS markets FROM mp2.mart_market_cost_now",
+          "rawSql": "SELECT ((SELECT sum(trades) FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul'))) + (SELECT sum(snapshots) FROM mp2.int_upbit_orderbook_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul')))) / 1e4 AS events",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "오늘 거래대금",
+      "description": "오늘 0시(KST)부터 Upbit 원화 마켓 체결 금액 합계. 매시 05분 갱신.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:조 원",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT sum(amount) / 1e12 AS amount FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul'))",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
@@ -180,16 +237,16 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "스프레드 비용 중앙값",
-      "description": "종목 중앙값. 반 스프레드 = 한 번 살 때 내는 몫.",
+      "title": "스프레드 비용",
+      "description": "종목 중앙값(직전 60분). 반 스프레드 = 한 번 살 때 내는 몫.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 10,
+        "w": 3,
+        "x": 12,
         "y": 2
       },
       "options": {
@@ -237,16 +294,16 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "1,000만 원 매수 비용 중앙값",
-      "description": "스프레드 비용 + 호가 비용. 15단계로 1,000만 원을 채운 스냅샷 기준.",
+      "title": "1,000만 매수 비용",
+      "description": "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 14,
+        "w": 3,
+        "x": 15,
         "y": 2
       },
       "options": {
@@ -292,9 +349,66 @@
       ]
     },
     {
+      "id": 1,
+      "type": "stat",
+      "title": "종목 수",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 2
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "dark-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "locale",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT count() AS markets FROM mp2.mart_market_cost_now",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "id": 10,
       "type": "stat",
-      "title": "순위 표 갱신 후 경과",
+      "title": "갱신 후 경과",
       "description": "매시 05분 갱신. 75분을 넘으면 주황, 130분을 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -302,8 +416,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 19,
+        "w": 3,
+        "x": 21,
         "y": 2
       },
       "options": {
@@ -1063,6 +1177,26 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "amt_today"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix:억"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "displayName",
+                "value": "오늘 거래대금 (억 원)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "driver"
             },
             "properties": [
@@ -1098,7 +1232,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last FROM mp2.mart_market_cost_now WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50",
+          "rawSql": "SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today FROM mp2.mart_market_cost_now n LEFT JOIN (SELECT market, sum(amount) AS amt FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul')) GROUP BY market) v ON n.market = v.market WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
