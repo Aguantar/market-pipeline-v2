@@ -1,0 +1,90 @@
+import json
+DS = {"type": "grafana-clickhouse-datasource", "uid": "mp2-clickhouse"}
+def tgt(sql): return [{"datasource": DS, "rawSql": sql, "format": 1, "queryType": "table", "editorType": "sql", "refId": "A"}]
+def stat(i, title, sql, x, w, steps, unit=None, decimals=None, desc=""):
+    d = {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps}}
+    if unit: d["unit"] = unit
+    if decimals is not None: d["decimals"] = decimals
+    return {"id": i, "type": "stat", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": 4, "w": w, "x": x, "y": 2},
+            "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}}, "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql)}
+BLUE = [{"color": "dark-blue", "value": None}]
+NOW, PROF, OB = "mp2.mart_market_cost_now", "mp2.mart_market_cost_profile", "mp2.stg_upbit_orderbook"
+COST = ("WITH arrayMap((p, s) -> p * s, ask_prices, ask_sizes) AS c, arrayCumSum(c) AS cum, "
+        "arrayMap((ci, cu) -> least(ci, greatest(10000000 - (cu - ci), 0)), c, cum) AS take ")
+def color(name, col, disp=None, extra=()):
+    props = [{"id": "color", "value": {"fixedColor": col, "mode": "fixed"}}] + ([{"id": "displayName", "value": disp}] if disp else []) + list(extra)
+    return {"matcher": {"id": "byName", "options": name}, "properties": props}
+def unit(name, u, dec=None, disp=None):
+    props = [{"id": "unit", "value": u}] + ([{"id": "decimals", "value": dec}] if dec is not None else []) + ([{"id": "displayName", "value": disp}] if disp else [])
+    return {"matcher": {"id": "byName", "options": name}, "properties": props}
+panels = [
+ {"id": 20, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
+  "**체결 비용** = 시장가로 살 때 화면 가격보다 불리하게 체결되는 정도 (스프레드 + 호가를 먹는 비용)  ·  숫자·막대·표는 매시 05분 갱신, 선 그래프는 실시간  ·  실제 체결의 약 16% 는 호가 변화로 계산값과 어긋남"}},
+ stat(3, "⚠ 평소보다 넓은 종목 (1.5배↑)", f"SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM {NOW}", 0, 5,
+      [{"color": "semi-dark-blue", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 10}]),
+ stat(1, "모니터링 종목", f"SELECT count() AS markets FROM {NOW}", 5, 5, BLUE, "locale", 0),
+ stat(2, "스프레드 비용 중앙값", f"SELECT median(half_spread_bp) / 100 AS spread_pct FROM {NOW}", 10, 4, BLUE, "percent", 3, "종목 중앙값. 반 스프레드 = 한 번 살 때 내는 몫."),
+ stat(4, "1,000만 원 매수 비용 중앙값", f"SELECT medianIf(buy_cost_bp_10m, isFinite(buy_cost_bp_10m)) / 100 AS cost_pct FROM {NOW}", 14, 5, BLUE, "percent", 3, "스프레드 비용 + 호가 비용. 15단계로 1,000만 원을 채운 스냅샷 기준."),
+ stat(10, "순위 표 갱신 후 경과", f"SELECT dateDiff('second', max(computed_at), now()) AS age FROM {NOW}", 19, 5,
+      [{"color": "dark-blue", "value": None}, {"color": "orange", "value": 4500}, {"color": "red", "value": 7800}], "s", 0, "매시 05분 갱신. 75분을 넘으면 주황, 130분을 넘으면 빨강."),
+ {"id": 12, "type": "timeseries", "title": "$market 스프레드 비용 (실시간)", "datasource": DS, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+  "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"]}, "tooltip": {"mode": "multi"}},
+  "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 15, "lineWidth": 3, "lineInterpolation": "stepAfter"}, "unit": "percent", "decimals": 3, "min": 0},
+                  "overrides": [color("now", "#3274D9", "지금"), color("usual", "green", "평소", [{"id": "custom.fillOpacity", "value": 0}, {"id": "custom.lineWidth", "value": 2}]),
+                                color("wide_line", "red", "평소의 1.5배 (넘으면 비쌈)", [{"id": "custom.fillOpacity", "value": 0}, {"id": "custom.lineWidth", "value": 2}, {"id": "custom.lineStyle", "value": {"dash": [10, 8], "fill": "dash"}}])]},
+  "targets": tgt(f"SELECT $__timeInterval(ts) AS time, avg((best_ask - best_bid) / mid * 100 / 2) AS now, "
+                 f"(SELECT half_spread_bp_p50 / 100 FROM {PROF} WHERE market = '${{market}}') AS usual, usual * 1.5 AS wide_line "
+                 f"FROM {OB} WHERE market = '${{market}}' AND $__timeFilter(ts) GROUP BY time ORDER BY time")},
+ {"id": 7, "type": "barchart", "title": "$market 금액별 매수 비용: 지금 vs 평소", "datasource": DS, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+  "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "stacking": "none", "xField": "size", "showValue": "always", "barWidth": 0.8, "groupWidth": 0.7, "tooltip": {"mode": "multi"}},
+  "fieldConfig": {"defaults": {"custom": {"fillOpacity": 85}, "unit": "percent", "decimals": 3, "min": 0},
+                  "overrides": [color("now", "#E02F44", "지금 (직전 60분)"), color("usual", "#3274D9", "평소 (14일)")]},
+  "targets": tgt(f"SELECT t.1 AS size, t.2 AS now, t.3 AS usual FROM (SELECT arrayJoin([('300만 원', (half_spread_bp + buy_depth_bp_3m) / 100, (usual_half_spread_bp + usual_buy_depth_bp_3m) / 100), "
+                 f"('1,000만 원', (half_spread_bp + buy_depth_bp_10m) / 100, (usual_half_spread_bp + usual_buy_depth_bp_10m) / 100), "
+                 f"('3,000만 원', (half_spread_bp + buy_depth_bp_30m) / 100, (usual_half_spread_bp + usual_buy_depth_bp_30m) / 100)]) AS t FROM {NOW} WHERE market = '${{market}}')")},
+ {"id": 5, "type": "timeseries", "title": "$market 1,000만 원 매수 비용 (실시간)", "datasource": DS, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 14}, "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"]}, "tooltip": {"mode": "multi"}},
+  "fieldConfig": {"defaults": {"custom": {"fillOpacity": 15, "lineWidth": 2}, "decimals": 3, "unit": "percent", "min": 0},
+                  "overrides": [color("cost", "#3274D9", "지금"), color("usual", "green", "평소", [{"id": "custom.fillOpacity", "value": 0}, {"id": "custom.lineWidth", "value": 2}])]},
+  "targets": tgt(COST + f"SELECT $__timeInterval(ts) AS time, avgIf((arraySum(take) / arraySum(arrayMap((t, p) -> t / p, take, ask_prices)) / mid - 1) * 100, cum[-1] >= 10000000) AS cost, "
+                 f"(SELECT (half_spread_bp_p50 + buy_depth_bp_10m_p50) / 100 FROM {PROF} WHERE market = '${{market}}') AS usual "
+                 f"FROM {OB} WHERE market = '${{market}}' AND $__timeFilter(ts) GROUP BY time ORDER BY time")},
+ {"id": 6, "type": "timeseries", "title": "$market 15단계 호가 잔량 (억 원)", "datasource": DS, "gridPos": {"h": 8, "w": 9, "x": 12, "y": 14},
+  "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"]}, "tooltip": {"mode": "multi"}},
+  "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 20, "lineWidth": 2}, "unit": "suffix:억", "decimals": 1, "min": 0},
+                  "overrides": [color("ask_krw", "orange", "매도 호가 (살 때 먹는 물량)"), color("bid_krw", "green", "매수 호가 (팔 때 먹는 물량)")]},
+  "targets": tgt(f"SELECT $__timeInterval(ts) AS time, avg(arraySum(arrayMap((p, s) -> p * s, ask_prices, ask_sizes))) / 1e8 AS ask_krw, avg(arraySum(arrayMap((p, s) -> p * s, bid_prices, bid_sizes))) / 1e8 AS bid_krw "
+                 f"FROM {OB} WHERE market = '${{market}}' AND $__timeFilter(ts) GROUP BY time ORDER BY time")},
+ {"id": 11, "type": "stat", "title": "호가 수집", "datasource": DS, "gridPos": {"h": 8, "w": 3, "x": 21, "y": 14},
+  "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}, "textMode": "value"},
+  "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "mappings": [{"options": {"0": {"index": 0, "text": "🔴 STALE"}, "1": {"index": 1, "text": "🟢 LIVE"}}, "type": "value"}],
+                               "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 1}]}}, "overrides": []},
+  "targets": tgt("SELECT if(max(recv_ts) >= now() - INTERVAL 5 MINUTE, 1, 0) AS status FROM mp2.raw_upbit_orderbook WHERE ts >= now() - INTERVAL 30 MINUTE")},
+ {"id": 8, "type": "table", "title": "지금 평소보다 비싼 종목 (직전 60분)", "datasource": DS, "gridPos": {"h": 8, "w": 24, "x": 0, "y": 22},
+  "options": {"showHeader": True, "sortBy": [{"desc": True, "displayName": "평소 대비 배수"}]},
+  "fieldConfig": {"defaults": {"custom": {"cellOptions": {"type": "auto"}}},
+                  "overrides": [{"matcher": {"id": "byName", "options": "market"}, "properties": [{"id": "displayName", "value": "종목"}, {"id": "custom.width", "value": 130}]}, {"matcher": {"id": "byName", "options": "x"}, "properties": [{"id": "displayName", "value": "평소 대비 배수"}, {"id": "decimals", "value": 2}, {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+                                 {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": "orange", "value": 1.5}, {"color": "dark-red", "value": 3}]}}]},
+                                unit("spread_now", "percent", 3, "스프레드 지금"), unit("spread_usual", "percent", 3, "스프레드 평소"),
+                                unit("cost10_now", "percent", 3, "1,000만 매수 지금"), unit("cost10_usual", "percent", 3, "1,000만 매수 평소"),
+                                unit("tick_pct", "percent", 3, "호가 한 칸"), unit("mid_last", "locale", None, "가격 (원)"),
+                                {"matcher": {"id": "byName", "options": "driver"}, "properties": [{"id": "displayName", "value": "스프레드를 정하는 것"},
+                                 {"id": "mappings", "value": [{"type": "value", "options": {"tick_bound": {"text": "호가 단위", "index": 0}, "liquidity": {"text": "유동성", "index": 1}}}]}]}]},
+  "targets": tgt(f"SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, "
+                 f"tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last FROM {NOW} WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50")},
+ {"id": 9, "type": "table", "title": "종목별 평소 비용 (최근 14일, 매일 00:30 UTC 갱신)", "datasource": DS, "gridPos": {"h": 10, "w": 24, "x": 0, "y": 30},
+  "options": {"showHeader": True, "sortBy": [{"desc": True, "displayName": "스프레드 비용"}]},
+  "fieldConfig": {"defaults": {}, "overrides": [{"matcher": {"id": "byName", "options": "market"}, "properties": [{"id": "displayName", "value": "종목"}, {"id": "custom.width", "value": 130}]}, unit("spread", "percent", 3, "스프레드 비용"), unit("spread_p90", "percent", 3, "나쁠 때 (상위 10%)"), unit("tick_pct", "percent", 3, "호가 한 칸"),
+                                unit("ticks", "none", 2, "스프레드 칸 수"), unit("d3", "percent", 3, "호가 비용 300만"), unit("d10", "percent", 3, "호가 비용 1,000만"), unit("d30", "percent", 3, "호가 비용 3,000만"),
+                                unit("wide", "percentunit", 1, "넓었던 시간 비율"), unit("max_krw", "locale", 0, "계산 가능 최대 금액 (원)"), unit("mid", "locale", None, "가격 (원)"),
+                                {"matcher": {"id": "byName", "options": "driver"}, "properties": [{"id": "displayName", "value": "스프레드를 정하는 것"},
+                                 {"id": "mappings", "value": [{"type": "value", "options": {"tick_bound": {"text": "호가 단위", "index": 0}, "liquidity": {"text": "유동성", "index": 1}}}]}]}]},
+  "targets": tgt(f"SELECT market, mid_p50 AS mid, half_spread_bp_p50 / 100 AS spread, half_spread_bp_p90 / 100 AS spread_p90, tick_bp_p50 / 100 AS tick_pct, spread_ticks_p50 AS ticks, spread_driver AS driver, "
+                 f"buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw FROM {PROF} ORDER BY half_spread_bp_p50 DESC")},
+]
+dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-exec-cost", "title": "체결 비용 · 종목별 유동성", "tags": ["mp2", "exec-cost"], "schemaVersion": 39, "version": 1,
+        "timezone": "Asia/Seoul", "time": {"from": "now-1h", "to": "now"}, "refresh": "30s",
+        "templating": {"list": [{"name": "market", "label": "종목", "type": "query", "datasource": DS, "query": f"SELECT market FROM {PROF} ORDER BY market", "refresh": 1, "sort": 0,
+                                 "current": {"text": "KRW-BTC", "value": "KRW-BTC", "selected": True}, "multi": False, "includeAll": False}]},
+        "panels": panels}
+open("grafana/provisioning/dashboards/json/exec-cost.json", "w").write(json.dumps(dash, ensure_ascii=False, indent=2) + "\n")
+print(len(panels), "panels")
