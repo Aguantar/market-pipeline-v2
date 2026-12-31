@@ -5,6 +5,7 @@
 - 봉투: recv_ts = 체결 시각(ttms). payload 는 REST 필드를 WS SIMPLE 키로 옮기고 `"src": "rest-backfill"` 을 붙인다(MV 는 모르는 키를 무시, 최우선 호가 4개는 없음 → NULL).
 - v1 도구(scripts/observe/backfill_trades.py)의 결함 셋(docs/58 §4) 수정: 마켓 목록은 ClickHouse 7일 distinct, 404(상장폐지)는 건너뛰고 기록, 공백 단위로 backfill_runs 에 결과.
 - Upbit 공개 REST 한도: 초당 10 / 분당 600 (응답 헤더 remaining-req). 7~8 req/s 로 돈다. daysAgo 는 0~7 만 가능 → 7일 지난 공백은 못 메운다(status=failed, note).
+- 한 요청은 daysAgo 가 가리키는 하루 안에서만 답한다 → 자정을 넘는 구간은 날짜별로 나눠 묻는다(12-31 수정, 12-22 의 마지막 3초 유실 원인).
 
   CH_PASSWORD=... python -m pipeline.backfill_upbit --day 2026-11-26 [--dry-run] [--data-root /home/calme/market-pipeline-v2/data]
 """
@@ -51,33 +52,34 @@ def _get(params: dict) -> tuple[int, list]:
 def fetch_ticks(market: str, lo_ms: int, hi_ms: int, today: date | None = None) -> tuple[int, list[dict], int]:
     """[lo_ms, hi_ms] 안의 체결을 모두 받는다 → (http_status, ticks, requests). 204 는 '지원 종료 마켓' 로 쓴다."""
     today = today or datetime.now(timezone.utc).date()
+    lo = datetime.fromtimestamp(lo_ms / 1000, tz=timezone.utc)
     hi = datetime.fromtimestamp(hi_ms / 1000, tz=timezone.utc)
-    days_ago = (today - hi.date()).days
-    if days_ago < 0 or days_ago > MAX_DAYS_AGO:
-        raise ValueError(f"daysAgo={days_ago} out of range (0..{MAX_DAYS_AGO})")
-    to_hms = (hi + timedelta(seconds=1)).strftime("%H:%M:%S")
-    # to 가 다음 날로 넘어가면 daysAgo 를 하루 줄여야 한다
-    if (hi + timedelta(seconds=1)).date() != hi.date():
-        days_ago -= 1
-    out, cursor, n = [], None, 0
-    while True:
-        q = {"market": market, "to": to_hms, "count": 500, "daysAgo": days_ago}
-        if cursor:
-            q["cursor"] = cursor
-        n += 1
-        status, ticks = _get(q)
-        time.sleep(REQ_INTERVAL)
-        if status == 404:
-            return 404, [], n
-        if not ticks:
-            break
-        for t in ticks:
-            ts = int(t["timestamp"])
-            if lo_ms <= ts <= hi_ms:
-                out.append(t)
-        if int(ticks[-1]["timestamp"]) < lo_ms or len(ticks) < 500:
-            break
-        cursor = ticks[-1]["sequential_id"]
+    for d in (lo.date(), hi.date()):
+        if not 0 <= (today - d).days <= MAX_DAYS_AGO:
+            raise ValueError(f"daysAgo={(today - d).days} out of range (0..{MAX_DAYS_AGO})")
+    # 한 요청은 daysAgo 가 가리키는 하루 안에서만 답한다 → 날짜별로 나눠 묻는다.
+    # 그날 끝까지는 to 를 뺀다: to=00:00:00 은 빈 응답이라 23:59:59.x 를 못 받는다(12-31 실측, 12-22 유실 원인)
+    out, n, day = [], 0, hi.date()
+    while day >= lo.date():
+        base = {"market": market, "count": 500, "daysAgo": (today - day).days}
+        to = hi + timedelta(seconds=1)
+        if day == hi.date() and to.date() == day:
+            base["to"] = to.strftime("%H:%M:%S")
+        cursor = None
+        while True:
+            q = dict(base, cursor=cursor) if cursor else base
+            n += 1
+            status, ticks = _get(q)
+            time.sleep(REQ_INTERVAL)
+            if status == 404:
+                return 404, [], n
+            if not ticks:
+                break
+            out.extend(t for t in ticks if lo_ms <= int(t["timestamp"]) <= hi_ms)
+            if int(ticks[-1]["timestamp"]) < lo_ms or len(ticks) < 500:
+                break
+            cursor = ticks[-1]["sequential_id"]
+        day -= timedelta(days=1)
     return 200, out, n
 
 

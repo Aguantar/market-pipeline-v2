@@ -59,3 +59,39 @@ def test_binance_fetch_hour_pages_until_hour_end(monkeypatch):
 def test_binance_fetch_hour_empty_symbol_costs_one_request(monkeypatch):
     monkeypatch.setattr(bb, "_get", lambda path, params: [])
     assert bb.fetch_hour("X", 0) == ([], 1)
+
+
+def _fake_upbit(monkeypatch, ticks_ms, today):
+    """Upbit 처럼 답한다: 한 요청은 daysAgo 가 가리키는 하루 안에서만, to(그날 HH:MM:SS) 보다 앞선 체결을 최신순으로. to=00:00:00 은 빈 응답(12-31 실측)."""
+    from datetime import timedelta
+    def fake_get(q):
+        day = today - timedelta(days=q["daysAgo"])
+        d0 = int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp() * 1000)
+        end = d0 + 86_400_000
+        if "to" in q:
+            h, m, s = map(int, q["to"].split(":"))
+            end = d0 + (h * 3600 + m * 60 + s) * 1000
+        rows = sorted((t for t in ticks_ms if d0 <= t < end and t < q.get("cursor", 1 << 62)), reverse=True)[:q["count"]]
+        return 200, [{"timestamp": t, "sequential_id": t} for t in rows]
+    monkeypatch.setattr(bu, "_get", fake_get)
+    monkeypatch.setattr(bu, "REQ_INTERVAL", 0)
+
+
+def test_upbit_fetch_ticks_covers_last_second_of_day(monkeypatch):
+    # 12-22 버그: 구간 끝이 23:59:59.x 이면 to=00:00:00 + daysAgo-1 로 물어 빈 응답 → 마지막 1초 유실
+    from datetime import date
+    midnight = int(datetime(2026, 12, 23, tzinfo=timezone.utc).timestamp() * 1000)
+    ticks = [midnight - 5000, midnight - 2500, midnight - 200]
+    _fake_upbit(monkeypatch, ticks, date(2026, 12, 24))
+    st, out, _ = bu.fetch_ticks("KRW-BTC", midnight - 6000, midnight - 100, today=date(2026, 12, 24))
+    assert st == 200 and sorted(t["timestamp"] for t in out) == ticks
+
+
+def test_upbit_fetch_ticks_spans_midnight(monkeypatch):
+    # 자정을 넘는 구간: 끝 날짜만 묻던 탓에 전날분이 통째로 빠졌다
+    from datetime import date
+    midnight = int(datetime(2026, 12, 23, tzinfo=timezone.utc).timestamp() * 1000)
+    inside = [midnight - 3_600_000, midnight - 200, midnight, midnight + 1500]
+    _fake_upbit(monkeypatch, [midnight - 7_200_000] + inside + [midnight + 9000], date(2026, 12, 24))
+    st, out, _ = bu.fetch_ticks("KRW-BTC", midnight - 3_600_000, midnight + 2000, today=date(2026, 12, 24))
+    assert st == 200 and sorted(t["timestamp"] for t in out) == inside
