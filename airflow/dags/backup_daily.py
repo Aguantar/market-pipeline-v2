@@ -10,7 +10,7 @@ from mp2_common import DEFAULT_ARGS
 REMOTE = "ubuntu@10.88.0.1"
 RROOT = "/mnt/backup/mp2/parquet"
 SSH = "ssh -i /opt/airflow/secrets/oci_key -o UserKnownHostsFile=/opt/airflow/secrets/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=15"
-KEEP_DAYS_REMOTE = 14   # 측정 뒤 조정. 11-24: Oracle 여유 32GB
+KEEP_DAYS_REMOTE = 25   # 12-31: 14 → 25. Oracle 여유 17GB + 현재 22일치 39GB(하루 1.8GB), 같은 볼륨의 토스 DB 증가분을 남기면 25일이 한계
 
 with DAG("backup_daily", default_args=DEFAULT_ARGS, schedule="30 7 * * *", start_date=datetime(2026, 11, 24), catchup=False,
          max_active_runs=1, tags=["storage", "backup"], params={"target_date": ""}) as dag:
@@ -38,5 +38,5 @@ for d in /data/parquet/raw_*/dt={day}; do
 done
 echo "files differing: $n"; [ "$n" -eq 0 ]''')
     retention = BashOperator(task_id="apply_remote_retention", bash_command=f'''set -euo pipefail
-{SSH} {REMOTE} 'cutoff=$(date -u -d "-{KEEP_DAYS_REMOTE} days" +%F); for d in $(ls -d {RROOT}/*/*/dt=* 2>/dev/null); do day=${{d##*dt=}}; [[ "$day" < "$cutoff" ]] && {{ echo "remove $d"; rm -rf "$d"; }}; done; df -h /mnt/backup | tail -1' ''')
+{SSH} {REMOTE} 'cutoff=$(date -u -d "-{KEEP_DAYS_REMOTE} days" +%F); for d in $(ls -d {RROOT}/*/dt=* 2>/dev/null); do day=${{d##*dt=}}; [[ "$day" < "$cutoff" ]] && {{ echo "remove $d"; rm -rf "$d"; }}; done; df -h /mnt/backup | tail -1' ''')
     check_space >> sync >> verify >> retention
