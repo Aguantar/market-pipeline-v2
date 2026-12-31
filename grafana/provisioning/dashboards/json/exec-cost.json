@@ -75,6 +75,7 @@
       "options": {
         "colorMode": "background",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -90,7 +91,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "semi-dark-blue",
+                "color": "green",
                 "value": null
               },
               {
@@ -136,8 +137,9 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -153,7 +155,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#5794F2",
                 "value": null
               }
             ]
@@ -193,8 +195,9 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -210,7 +213,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#5794F2",
                 "value": null
               }
             ]
@@ -250,8 +253,9 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -267,7 +271,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#B877D9",
                 "value": null
               }
             ]
@@ -307,8 +311,9 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -324,7 +329,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#B877D9",
                 "value": null
               }
             ]
@@ -364,8 +369,9 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -381,7 +387,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "text",
                 "value": null
               }
             ]
@@ -409,7 +415,7 @@
       "id": 10,
       "type": "stat",
       "title": "갱신 후 경과",
-      "description": "매시 05분 갱신. 75분을 넘으면 주황, 130분을 넘으면 빨강.",
+      "description": "매시 05분 갱신. 75분까지 초록, 넘으면 주황, 130분을 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -423,6 +429,7 @@
       "options": {
         "colorMode": "background",
         "graphMode": "none",
+        "justifyMode": "center",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -438,7 +445,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "green",
                 "value": null
               },
               {

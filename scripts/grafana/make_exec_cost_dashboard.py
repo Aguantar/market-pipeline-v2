@@ -1,13 +1,16 @@
 import json
 DS = {"type": "grafana-clickhouse-datasource", "uid": "mp2-clickhouse"}
 def tgt(sql): return [{"datasource": DS, "rawSql": sql, "format": 1, "queryType": "table", "editorType": "sql", "refId": "A"}]
-def stat(i, title, sql, x, w, steps, unit=None, decimals=None, desc=""):
+def stat(i, title, sql, x, w, steps, unit=None, decimals=None, desc="", mode="value"):
     d = {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps}}
     if unit: d["unit"] = unit
     if decimals is not None: d["decimals"] = decimals
     return {"id": i, "type": "stat", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": 4, "w": w, "x": x, "y": 2},
-            "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}}, "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql)}
-BLUE = [{"color": "dark-blue", "value": None}]
+            "options": {"colorMode": mode, "graphMode": "none", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"]}}, "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql)}
+# 색은 상태를 뜻하는 칸에만 배경으로 쓴다(넓은 종목 수, 갱신 후 경과). 나머지는 배경 없이 글자색만: 처리량 = 파랑, 비용 = 보라, 종목 수 = 기본.
+BLUE = [{"color": "#5794F2", "value": None}]
+PURPLE = [{"color": "#B877D9", "value": None}]
+PLAIN = [{"color": "text", "value": None}]
 NOW, PROF, OB = "mp2.mart_market_cost_now", "mp2.mart_market_cost_profile", "mp2.stg_upbit_orderbook"
 TODAY = "toStartOfDay(now('Asia/Seoul'))"   # 오늘 0시 KST
 COST = ("WITH arrayMap((p, s) -> p * s, ask_prices, ask_sizes) AS c, arrayCumSum(c) AS cum, "
@@ -22,15 +25,15 @@ panels = [
  {"id": 20, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
   "**체결 비용** = 시장가로 살 때 화면 가격보다 불리하게 체결되는 정도 (스프레드 + 호가를 먹는 비용)  ·  숫자·막대·표는 매시 05분 갱신, 선 그래프는 실시간  ·  실제 체결의 약 16% 는 호가 변화로 계산값과 어긋남"}},
  stat(3, "⚠ 평소보다 넓은 종목 (1.5배↑)", f"SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM {NOW}", 0, 4,
-      [{"color": "semi-dark-blue", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 10}]),
+      [{"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 10}], mode="background"),
  stat(13, "오늘 수집 (체결 + 호가)", f"SELECT ((SELECT sum(trades) FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY}) + (SELECT sum(snapshots) FROM mp2.int_upbit_orderbook_1m WHERE window_start >= {TODAY})) / 1e4 AS events",
       4, 4, BLUE, "suffix:만 건", 0, "오늘 0시(KST)부터 수집한 Upbit 체결 건수 + 호가 스냅샷 수. 매시 05분 갱신."),
  stat(14, "오늘 거래대금", f"SELECT sum(amount) / 1e12 AS amount FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY}", 8, 4, BLUE, "suffix:조 원", 2, "오늘 0시(KST)부터 Upbit 원화 마켓 체결 금액 합계. 매시 05분 갱신."),
- stat(2, "스프레드 비용", f"SELECT median(half_spread_bp) / 100 AS spread_pct FROM {NOW}", 12, 3, BLUE, "percent", 3, "종목 중앙값(직전 60분). 반 스프레드 = 한 번 살 때 내는 몫."),
- stat(4, "1,000만 매수 비용", f"SELECT medianIf(buy_cost_bp_10m, isFinite(buy_cost_bp_10m)) / 100 AS cost_pct FROM {NOW}", 15, 3, BLUE, "percent", 3, "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용."),
- stat(1, "종목 수", f"SELECT count() AS markets FROM {NOW}", 18, 3, BLUE, "locale", 0),
+ stat(2, "스프레드 비용", f"SELECT median(half_spread_bp) / 100 AS spread_pct FROM {NOW}", 12, 3, PURPLE, "percent", 3, "종목 중앙값(직전 60분). 반 스프레드 = 한 번 살 때 내는 몫."),
+ stat(4, "1,000만 매수 비용", f"SELECT medianIf(buy_cost_bp_10m, isFinite(buy_cost_bp_10m)) / 100 AS cost_pct FROM {NOW}", 15, 3, PURPLE, "percent", 3, "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용."),
+ stat(1, "종목 수", f"SELECT count() AS markets FROM {NOW}", 18, 3, PLAIN, "locale", 0),
  stat(10, "갱신 후 경과", f"SELECT dateDiff('second', max(computed_at), now()) AS age FROM {NOW}", 21, 3,
-      [{"color": "dark-blue", "value": None}, {"color": "orange", "value": 4500}, {"color": "red", "value": 7800}], "s", 0, "매시 05분 갱신. 75분을 넘으면 주황, 130분을 넘으면 빨강."),
+      [{"color": "green", "value": None}, {"color": "orange", "value": 4500}, {"color": "red", "value": 7800}], "s", 0, "매시 05분 갱신. 75분까지 초록, 넘으면 주황, 130분을 넘으면 빨강.", mode="background"),
  {"id": 12, "type": "timeseries", "title": "$market 스프레드 비용 (실시간)", "datasource": DS, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
   "options": {"legend": {"displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"]}, "tooltip": {"mode": "multi"}},
   "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 15, "lineWidth": 3, "lineInterpolation": "stepAfter"}, "unit": "percent", "decimals": 3, "min": 0},
