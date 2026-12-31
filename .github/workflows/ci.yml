@@ -32,7 +32,7 @@ jobs:
       collector: ${{ steps.diff.outputs.collector }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 2 }
+        with: { fetch-depth: 0 }   # 전체 이력. 2 로 받으면 커밋 여러 개를 한 번에 push 했을 때 before 커밋이 없어 HEAD~1 만 비교한다(12-31: pipeline/ 변경이 있는데 build skipped)
       - id: diff
         run: |
           base="${{ github.event.before }}"
