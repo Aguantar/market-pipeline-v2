@@ -178,13 +178,28 @@ def _in_range(start_ms: int, end_ms: int, from_ts_ms, to_ts_ms) -> bool:
     return True
 
 
+RAW_SUFFIXES = (".jsonl.gz", ".jsonl.zst")   # 수집기·백필이 쓰는 gzip 조각 + 지난 날짜 재압축본(zstd, 내용 동일)
+
+
+def raw_chunks(base: Path, pattern: str) -> list[Path]:
+    """닫힌 원문 조각(.jsonl.gz / .jsonl.zst). pattern 은 base 아래 디렉터리 글롭(끝에 / 포함). 열린 .tmp 는 제외된다."""
+    return sorted(p for p in base.glob(pattern + "part-*.jsonl.*") if p.name.endswith(RAW_SUFFIXES))
+
+
+def iter_lines_zst(path: Path) -> Iterator[bytes]:
+    import io
+    import zstandard
+    with open(path, "rb") as fh, zstandard.ZstdDecompressor().stream_reader(fh) as r:
+        yield from io.BufferedReader(r, 1 << 20)
+
+
 def list_chunks(root: str | Path, source: str, stream: str,
                 from_ts_ms: int | None = None, to_ts_ms: int | None = None) -> list[Path]:
     """닫힌 조각만(JSONL.gz 시간 조각 + 압축된 Parquet 일 조각). 시간 범위는 디렉터리 단위로 거른다(조각 안 recv_ts 는 읽는 쪽이 다시 거른다)."""
     out: list[Path] = []
     base = Path(root) / source / stream
     if base.exists():
-        for p in sorted(base.glob("dt=*/hour=*/part-*.jsonl.gz")):
+        for p in raw_chunks(base, "dt=*/hour=*/"):
             dt, hh = p.parent.parent.name[3:], p.parent.name[5:]
             start = int(datetime.strptime(f"{dt} {hh}", "%Y-%m-%d %H").replace(tzinfo=timezone.utc).timestamp() * 1000)
             if _in_range(start, start + 3_600_000, from_ts_ms, to_ts_ms):
@@ -215,7 +230,7 @@ def iter_parquet(path: Path) -> Iterator[dict]:
 
 def iter_envelopes(paths: list[Path], from_ts_ms: int | None = None, to_ts_ms: int | None = None) -> Iterator[dict]:
     for p in paths:
-        src = iter_parquet(p) if p.suffix == ".parquet" else (envelope.loads(line) for line in iter_lines_gz(p))
+        src = iter_parquet(p) if p.suffix == ".parquet" else (envelope.loads(line) for line in (iter_lines_zst(p) if p.suffix == ".zst" else iter_lines_gz(p)))
         for env in src:
             ts = env["recv_ts"]
             if from_ts_ms is not None and ts < from_ts_ms:

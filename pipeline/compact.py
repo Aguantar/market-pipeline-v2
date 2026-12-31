@@ -13,7 +13,7 @@ import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import schema, sql_parse
+from . import filesink, schema, sql_parse
 from .rebuild.compare import _cells
 
 log = logging.getLogger("compact")
@@ -32,7 +32,7 @@ def export_day(client, source: str, stream: str, day: date, data_root: str | Pat
     data_root = Path(data_root)
     d = day.isoformat()
     src_dir = data_root / "raw" / source / stream / f"dt={d}"
-    src_files = sorted(src_dir.glob("hour=*/part-*.jsonl.gz"))
+    src_files = filesink.raw_chunks(src_dir, "hour=*/")
     if not src_files:
         return {"source": source, "stream": stream, "day": d, "skipped": "no closed chunks"}
     if list(src_dir.glob("hour=*/*.tmp")):
@@ -55,8 +55,9 @@ def export_day(client, source: str, stream: str, day: date, data_root: str | Pat
     prev_day = datetime.fromtimestamp(day_from.timestamp() - 86400, tz=timezone.utc).date().isoformat()
     next_day = day_to.date().isoformat()
     neighbor_dirs = [data_root / "raw" / source / stream / f"dt={prev_day}" / "hour=23", data_root / "raw" / source / stream / f"dt={next_day}" / "hour=00"]
-    src_globs = [f"{ch_prefix}/raw/{source}/{stream}/dt={d}/hour=*/part-*.jsonl.gz"] + [
-        f"{ch_prefix}/raw/{source}/{stream}/{nd.parent.name}/{nd.name}/part-*.jsonl.gz" for nd in neighbor_dirs if any(nd.glob("part-*.jsonl.gz"))]
+    # 지난 날짜는 zstd 재압축본(.jsonl.zst)일 수 있다. ClickHouse file() 은 확장자로 압축을 고른다.
+    src_globs = [f"{ch_prefix}/raw/{source}/{stream}/dt={d}/hour=*/part-*.jsonl.{{gz,zst}}"] + [
+        f"{ch_prefix}/raw/{source}/{stream}/{nd.parent.name}/{nd.name}/part-*.jsonl.{{gz,zst}}" for nd in neighbor_dirs if filesink.raw_chunks(nd, "")]
     out_rel = f"{ch_prefix}/parquet/.tmp/{t.name}/dt={d}/part-0000.parquet"
     src_bytes = sum(p.stat().st_size for p in src_files)
 

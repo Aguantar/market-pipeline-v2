@@ -151,3 +151,23 @@ def test_last_recv_ms_reads_newest_closed_chunk(tmp_path):
     w2.close()
     assert filesink.last_recv_ms(tmp_path, "upbit", "trades") == 1796043600000
     assert filesink.last_recv_ms(tmp_path, "upbit", "orderbook") is None   # 다른 스트림은 보지 않는다
+
+
+def test_zst_recompressed_chunk_is_listed_and_read_like_gz(tmp_path):
+    """지난 날짜 조각을 zstd 로 재압축해도(.jsonl.zst) 목록·읽기가 같다. 열린 .tmp 는 여전히 제외."""
+    import zstandard
+    w = filesink.ChunkWriter(tmp_path, "upbit", "orderbook")
+    h0 = 1_795_132_800_000
+    for i in range(3):
+        w.write(_env(h0 + i, i))
+    w.close()
+    gz = filesink.list_chunks(tmp_path, "upbit", "orderbook")
+    assert len(gz) == 1 and gz[0].name.endswith(".jsonl.gz")
+    before = list(filesink.iter_envelopes(gz))
+    zst = gz[0].with_name(gz[0].name[: -len(".gz")] + ".zst")
+    zst.write_bytes(zstandard.ZstdCompressor(level=10).compress(b"".join(filesink.iter_lines_gz(gz[0]))))
+    gz[0].unlink()
+    (zst.parent / "part-9-0001.jsonl.gz.tmp").write_bytes(b"")
+    chunks = filesink.list_chunks(tmp_path, "upbit", "orderbook")
+    assert chunks == [zst]
+    assert list(filesink.iter_envelopes(chunks)) == before
