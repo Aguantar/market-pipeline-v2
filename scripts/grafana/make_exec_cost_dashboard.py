@@ -30,7 +30,7 @@ panels = [
       4, 4, BLUE, "suffix:만 건", 0, "오늘 0시(KST)부터 수집한 Upbit 체결 건수 + 호가 스냅샷 수. 매시 05분 갱신."),
  stat(14, "오늘 거래대금", f"SELECT sum(amount) / 1e12 AS amount FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY}", 8, 4, BLUE, "suffix:조 원", 2, "오늘 0시(KST)부터 Upbit 원화 마켓 체결 금액 합계. 매시 05분 갱신."),
  stat(2, "스프레드 비용", f"SELECT median(half_spread_bp) / 100 AS spread_pct FROM {NOW}", 12, 3, PURPLE, "percent", 3, "종목 중앙값(직전 60분). 반 스프레드 = 한 번 살 때 내는 몫."),
- stat(4, "1,000만 매수 비용", f"SELECT medianIf(buy_cost_bp_10m, isFinite(buy_cost_bp_10m)) / 100 AS cost_pct FROM {NOW}", 15, 3, PURPLE, "percent", 3, "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용."),
+ stat(4, "1,000만 총비용 +수수료", f"SELECT medianIf(buy_total_bp_10m, isFinite(buy_total_bp_10m)) / 100 AS cost_pct FROM {NOW}", 15, 3, PURPLE, "percent", 3, "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용 + 거래 수수료 0.05%."),
  stat(1, "종목 수", f"SELECT count() AS markets FROM {NOW}", 18, 3, PLAIN, "locale", 0),
  stat(10, "갱신 후 경과", f"SELECT dateDiff('second', max(computed_at), now()) AS age FROM {NOW}", 21, 3,
       [{"color": "green", "value": None}, {"color": "orange", "value": 4500}, {"color": "red", "value": 7800}], "s", 0, "매시 05분 갱신. 75분까지 초록, 넘으면 주황, 130분을 넘으면 빨강.", mode="background"),
@@ -72,11 +72,11 @@ panels = [
                   "overrides": [{"matcher": {"id": "byName", "options": "market"}, "properties": [{"id": "displayName", "value": "종목"}, {"id": "custom.width", "value": 130}]}, {"matcher": {"id": "byName", "options": "x"}, "properties": [{"id": "displayName", "value": "평소 대비 배수"}, {"id": "decimals", "value": 2}, {"id": "custom.cellOptions", "value": {"type": "color-background"}},
                                  {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": "orange", "value": 1.5}, {"color": "dark-red", "value": 3}]}}]},
                                 unit("spread_now", "percent", 3, "스프레드 지금"), unit("spread_usual", "percent", 3, "스프레드 평소"),
-                                unit("cost10_now", "percent", 3, "1,000만 매수 지금"), unit("cost10_usual", "percent", 3, "1,000만 매수 평소"),
+                                unit("cost10_now", "percent", 3, "1,000만 매수 지금"), unit("cost10_usual", "percent", 3, "1,000만 매수 평소"), unit("total10_now", "percent", 3, "수수료 포함 지금"),
                                 unit("tick_pct", "percent", 3, "호가 한 칸"), unit("mid_last", "locale", None, "가격 (원)"), unit("amt_today", "suffix:억", 1, "오늘 거래대금 (억 원)"),
                                 {"matcher": {"id": "byName", "options": "driver"}, "properties": [{"id": "displayName", "value": "스프레드를 정하는 것"},
                                  {"id": "mappings", "value": [{"type": "value", "options": {"tick_bound": {"text": "호가 단위", "index": 0}, "liquidity": {"text": "유동성", "index": 1}}}]}]}]},
-  "targets": tgt(f"SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, "
+  "targets": tgt(f"SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, buy_total_bp_10m / 100 AS total10_now, "
                  f"tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today FROM {NOW} n "
                  f"LEFT JOIN (SELECT market, sum(amount) AS amt FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY} GROUP BY market) v ON n.market = v.market "
                  f"WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50")},

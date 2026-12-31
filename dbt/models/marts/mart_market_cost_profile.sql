@@ -32,6 +32,8 @@ SELECT
     -- 15단계 호가로 답할 수 있는 최대 구간: 양쪽 모두 못 채운 스냅샷이 10% 미만인 가장 큰 금액(원). 없으면 0
     multiIf(greatest(buy_not_filled_100m, sell_not_filled_100m) < 0.1, 100000000, greatest(buy_not_filled_30m, sell_not_filled_30m) < 0.1, 30000000,
             greatest(buy_not_filled_10m, sell_not_filled_10m) < 0.1, 10000000, greatest(buy_not_filled_3m, sell_not_filled_3m) < 0.1, 3000000, 0) AS max_answerable_krw,
-    now64(3) AS computed_at
+    now64(3) AS computed_at,
+    -- 아래는 나중에 더한 열이다. 새 열은 항상 맨 뒤에 붙이고, mart_market_cost_profile_history 에 같은 순서로 ALTER TABLE ADD COLUMN 한다(이력 표는 열 순서대로 받는다).
+    toFloat64({{ var('upbit_krw_fee_bp') }}) AS fee_bp                               -- 거래 수수료(bp). 체결 비용 열에는 들어 있지 않다. 총비용 = 반 스프레드 + 호가 비용 + fee_bp
 FROM m INNER JOIN base USING (market)
 GROUP BY market, hs_p50

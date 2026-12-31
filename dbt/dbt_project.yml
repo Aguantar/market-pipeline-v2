@@ -17,3 +17,6 @@ models:
       +materialized: table
     marts:
       +materialized: table       # 바깥에서 읽는 요약 표 (docs/12)
+
+vars:
+  upbit_krw_fee_bp: 5          # Upbit 원화 마켓 일반 주문 수수료 0.05% (2026-12-31 확인, docs/12 §19). 바뀌면 여기만 고친다

@@ -25,5 +25,9 @@ SELECT n.market AS market, n.window_from AS window_from, n.window_to AS window_t
        n.half_spread_bp + n.buy_depth_bp_10m AS buy_cost_bp_10m,              -- 1,000만 원 시장가 매수의 총 비용(반 스프레드 + 호가 비용)
        p.half_spread_bp_p50 + p.buy_depth_bp_10m_p50 AS usual_buy_cost_bp_10m,
        p.spread_driver AS spread_driver, p.tick_bp_p50 AS tick_bp_p50,
-       now64(3) AS computed_at
+       now64(3) AS computed_at,
+       -- 아래는 나중에 더한 열이다. 새 열은 항상 맨 뒤에 붙이고, mart_market_cost_now_history 에 같은 순서로 ALTER TABLE ADD COLUMN 한다(이력 표는 열 순서대로 받는다).
+       toFloat64({{ var('upbit_krw_fee_bp') }}) AS fee_bp,                    -- 거래 수수료(bp). 값과 출처는 dbt_project.yml 의 vars
+       buy_cost_bp_10m + fee_bp AS buy_total_bp_10m,                          -- 1,000만 원 매수 때 실제로 내는 것: 체결 비용 + 수수료
+       usual_buy_cost_bp_10m + fee_bp AS usual_buy_total_bp_10m
 FROM now_ n LEFT JOIN {{ ref('mart_market_cost_profile') }} p ON n.market = p.market
