@@ -44,7 +44,7 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 | 무엇 | 어디 | 주기 |
 |---|---|---|
 | 수집기 상태 | `docker logs mp2-upbit-trades` 의 `[STATS]` (recv/ch inserted/dropped/lag p50·p95) | 30초 |
-| Airflow DAG 11 | market_listing(00:10, 종목 마스터 스냅샷) · dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40, 실패 셀 REST 백필 포함) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(07:00, 12-02 까지 00:20) · backup_daily(07:30, 12-02 까지 01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) · recompress_raw(09:00, 12-31 추가, 지난 호가 원문 gzip → zstd) | UTC |
+| Airflow DAG 12 | market_listing(00:10, 종목 마스터 스냅샷) · dbt_hourly(매시 05) · dbt_daily_finalize(00:30) · reconcile_binance(00:40, 실패 셀 REST 백필 포함) · reconcile_upbit(06:35) · health_check(10분) · export_columnar(07:00, 12-02 까지 00:20) · backup_daily(07:30, 12-02 까지 01:20) · alert_canary(07:10, 11-25 추가) · backfill_upbit_gaps(06:00, 12-01 추가) · recompress_raw(09:00, 12-31 추가, 지난 호가 원문 gzip → zstd) · backup_marts(07:40, 12-31 추가, 체결 비용 표 4개의 바깥 사본) | UTC |
 | 외부 감시 | `scripts/ops/heartbeat-push.sh` → Oracle cdc-watchdog (세 스트림 모두 0 일 때만 stale, 알림 카나리 26h 부재 → degraded) | 5분 |
 | 알림 카나리 | `alert_canary` DAG 가 실제 경로로 Slack 1건 → 마커 → heartbeat → 감시자 (`docs/06`) | 매일 07:10 UTC |
 | 관측 지표 | `scripts/observe/collect_metrics.sh` → `mp2.ops_metrics_5m` + CSV (v1 과 같은 단위: 5분 행수, lag p50/p95, 신선도, RSS, 디스크) | 5분 |
@@ -62,7 +62,7 @@ pipeline/rebuild/     파일 → 재구성 → 셀 대조        pipeline/compac
 pipeline/backfill_upbit.py  재접속 공백을 Upbit REST 로 메움 (docs/09)    pipeline/backfill_binance.py  대조 실패 셀을 Binance REST 로 메움 (docs/10)    backfill_common.py  둘의 봉투 경로(조각 + envelopes)
 clickhouse/ddl/  001 raw · 002 reference(캔들) · 003 ops(incidents) · 004 compaction_runs · 005 envelopes+MV(생성) · 006 ops_metrics · 007 backfill_runs · 008 market_listing(종목 마스터)
 dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status, 체결 비용 int_upbit_exec_cost_1m 포함) · marts 4(mart_market_cost_profile · mart_market_cost_now + 각각의 이력 표, docs/12) · quality 5 · tests
-airflow/dags/    위 DAG 11 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
+airflow/dags/    위 DAG 12 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
 grafana/         체결 비용 화면(대시보드 1개 + ClickHouse 데이터소스, 127.0.0.1:3000, docs/12 §13)
