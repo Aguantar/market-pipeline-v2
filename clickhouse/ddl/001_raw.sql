@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS mp2.raw_upbit_orderbook
 ENGINE = ReplacingMergeTree(recv_ts)
 PARTITION BY toDate(ts)
 ORDER BY (market, ts)
-TTL toDateTime(ts) + INTERVAL 14 DAY;
+TTL toDateTime(ts) + INTERVAL 35 DAY;   -- 2027-01-01: 14 → 35. 2주보다 긴 분석을 원문 재적재 없이 (docs/12 §22)
 
 CREATE TABLE IF NOT EXISTS mp2.raw_binance_trades
 (
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS mp2.raw_binance_depth
 ENGINE = ReplacingMergeTree(recv_ts)
 PARTITION BY toDate(event_ts)
 ORDER BY (symbol, last_update_id, kind)
-TTL toDateTime(event_ts) + INTERVAL 14 DAY;
+TTL toDateTime(event_ts) + INTERVAL 35 DAY;   -- 2027-01-01: 14 → 35 (docs/12 §22)
 
 -- 수집기 재연결·공백 기록 (docs/01-design §3)
 CREATE TABLE IF NOT EXISTS mp2.collector_gaps

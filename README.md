@@ -18,7 +18,7 @@ Binance WS┘  (파싱 안 함)   └─ mp2.envelopes (Null) ─MV 4(sql_parse)
                                                                           │
                        dbt: staging(FINAL) → 1분 집계(insert_overwrite 일 파티션) → 거래소 대조 → 품질
                                                                           │
-  매일 07:00  파일 → 파싱 → 컬럼형 Parquet ─ 라이브 raw 와 (cell, hour) 행수·cityHash64 대조 ─▶ 07:30 Oracle rsync (14일)
+  매일 07:00  파일 → 파싱 → 컬럼형 Parquet ─ 라이브 raw 와 (cell, hour) 행수·cityHash64 대조 ─▶ 07:30 Oracle rsync (25일, 로컬 Parquet 30일)
 ```
 
 - 봉투 = `{source, stream, schema_version, recv_ts, payload(원문)}`. 수집기는 거래소 원문을 그대로 두 곳에 씁니다.
