@@ -113,7 +113,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM mp2.mart_market_cost_now",
+          "rawSql": "SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM mp2.mart_market_cost_now WHERE market IN (SELECT market FROM mp2.mart_market_cost_profile WHERE days >= 7)",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
@@ -1224,6 +1224,22 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "basis"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "평소 값 근거"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "driver"
             },
             "properties": [
@@ -1259,7 +1275,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, buy_total_bp_10m / 100 AS total10_now, tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today FROM mp2.mart_market_cost_now n LEFT JOIN (SELECT market, sum(amount) AS amt FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul')) GROUP BY market) v ON n.market = v.market WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50",
+          "rawSql": "SELECT n.market AS market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, buy_total_bp_10m / 100 AS total10_now, tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today, d.basis AS basis FROM mp2.mart_market_cost_now n LEFT JOIN (SELECT market AS dm, if(days < 7, concat('⚠ 자료 부족 (', toString(days), '일)'), concat(toString(days), '일')) AS basis FROM mp2.mart_market_cost_profile) d ON n.market = d.dm LEFT JOIN (SELECT market, sum(amount) AS amt FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= toStartOfDay(now('Asia/Seoul')) GROUP BY market) v ON n.market = v.market WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
@@ -1508,6 +1524,22 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "basis"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "평소 값 근거"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "driver"
             },
             "properties": [
@@ -1543,7 +1575,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT market, mid_p50 AS mid, half_spread_bp_p50 / 100 AS spread, half_spread_bp_p90 / 100 AS spread_p90, tick_bp_p50 / 100 AS tick_pct, spread_ticks_p50 AS ticks, spread_driver AS driver, buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw FROM mp2.mart_market_cost_profile ORDER BY half_spread_bp_p50 DESC",
+          "rawSql": "SELECT market, mid_p50 AS mid, half_spread_bp_p50 / 100 AS spread, half_spread_bp_p90 / 100 AS spread_p90, tick_bp_p50 / 100 AS tick_pct, spread_ticks_p50 AS ticks, spread_driver AS driver, buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw, if(days < 7, concat('⚠ 자료 부족 (', toString(days), '일)'), concat(toString(days), '일')) AS basis FROM mp2.mart_market_cost_profile ORDER BY half_spread_bp_p50 DESC",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",

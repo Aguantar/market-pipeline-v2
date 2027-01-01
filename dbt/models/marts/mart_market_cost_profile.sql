@@ -34,6 +34,7 @@ SELECT
             greatest(buy_not_filled_10m, sell_not_filled_10m) < 0.1, 10000000, greatest(buy_not_filled_3m, sell_not_filled_3m) < 0.1, 3000000, 0) AS max_answerable_krw,
     now64(3) AS computed_at,
     -- 아래는 나중에 더한 열이다. 새 열은 항상 맨 뒤에 붙이고, mart_market_cost_profile_history 에 같은 순서로 ALTER TABLE ADD COLUMN 한다(이력 표는 열 순서대로 받는다).
-    toFloat64({{ var('upbit_krw_fee_bp') }}) AS fee_bp                               -- 거래 수수료(bp). 체결 비용 열에는 들어 있지 않다. 총비용 = 반 스프레드 + 호가 비용 + fee_bp
+    toFloat64({{ var('upbit_krw_fee_bp') }}) AS fee_bp,                             -- 거래 수수료(bp). 체결 비용 열에는 들어 있지 않다. 총비용 = 반 스프레드 + 호가 비용 + fee_bp
+    toUInt16(uniqExact(toDate(window_start))) AS days                                -- 창 안에 자료가 있는 날 수. 새로 상장된 종목은 14 보다 작다 → 화면은 7 미만을 '자료 부족' 으로 표시(docs/12 §23)
 FROM m INNER JOIN base USING (market)
 GROUP BY market, hs_p50

@@ -12,6 +12,9 @@ BLUE = [{"color": "#5794F2", "value": None}]
 PURPLE = [{"color": "#B877D9", "value": None}]
 PLAIN = [{"color": "text", "value": None}]
 NOW, PROF, OB = "mp2.mart_market_cost_now", "mp2.mart_market_cost_profile", "mp2.stg_upbit_orderbook"
+MIN_DAYS = 7   # 평소 값의 근거가 이보다 짧은 종목(새 상장)은 "자료 부족" 으로 표시하고 "평소보다 넓은 종목" 수에서 뺀다 (docs/12 §23)
+BASIS = f"if(days < {MIN_DAYS}, concat('⚠ 자료 부족 (', toString(days), '일)'), concat(toString(days), '일'))"
+BASIS_COL = {"matcher": {"id": "byName", "options": "basis"}, "properties": [{"id": "displayName", "value": "평소 값 근거"}, {"id": "custom.width", "value": 140}]}
 TODAY = "toStartOfDay(now('Asia/Seoul'))"   # 오늘 0시 KST
 COST = ("WITH arrayMap((p, s) -> p * s, ask_prices, ask_sizes) AS c, arrayCumSum(c) AS cum, "
         "arrayMap((ci, cu) -> least(ci, greatest(10000000 - (cu - ci), 0)), c, cum) AS take ")
@@ -24,7 +27,7 @@ def unit(name, u, dec=None, disp=None):
 panels = [
  {"id": 20, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
   "**체결 비용** = 시장가로 살 때 화면 가격보다 불리하게 체결되는 정도 (스프레드 + 호가를 먹는 비용)  ·  숫자·막대·표는 매시 05분 갱신, 선 그래프는 실시간  ·  실제 체결의 약 16% 는 호가 변화로 계산값과 어긋남"}},
- stat(3, "⚠ 평소보다 넓은 종목 (1.5배↑)", f"SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM {NOW}", 0, 4,
+ stat(3, "⚠ 평소보다 넓은 종목 (1.5배↑)", f"SELECT countIf(isFinite(spread_vs_usual) AND spread_vs_usual > 1.5) AS wide FROM {NOW} WHERE market IN (SELECT market FROM {PROF} WHERE days >= {MIN_DAYS})", 0, 4,
       [{"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 10}], mode="background"),
  stat(13, "오늘 수집 (체결 + 호가)", f"SELECT ((SELECT sum(trades) FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY}) + (SELECT sum(snapshots) FROM mp2.int_upbit_orderbook_1m WHERE window_start >= {TODAY})) / 1e4 AS events",
       4, 4, BLUE, "suffix:만 건", 0, "오늘 0시(KST)부터 수집한 Upbit 체결 건수 + 호가 스냅샷 수. 매시 05분 갱신."),
@@ -73,22 +76,23 @@ panels = [
                                  {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": "orange", "value": 1.5}, {"color": "dark-red", "value": 3}]}}]},
                                 unit("spread_now", "percent", 3, "스프레드 지금"), unit("spread_usual", "percent", 3, "스프레드 평소"),
                                 unit("cost10_now", "percent", 3, "1,000만 매수 지금"), unit("cost10_usual", "percent", 3, "1,000만 매수 평소"), unit("total10_now", "percent", 3, "수수료 포함 지금"),
-                                unit("tick_pct", "percent", 3, "호가 한 칸"), unit("mid_last", "locale", None, "가격 (원)"), unit("amt_today", "suffix:억", 1, "오늘 거래대금 (억 원)"),
+                                unit("tick_pct", "percent", 3, "호가 한 칸"), unit("mid_last", "locale", None, "가격 (원)"), unit("amt_today", "suffix:억", 1, "오늘 거래대금 (억 원)"), BASIS_COL,
                                 {"matcher": {"id": "byName", "options": "driver"}, "properties": [{"id": "displayName", "value": "스프레드를 정하는 것"},
                                  {"id": "mappings", "value": [{"type": "value", "options": {"tick_bound": {"text": "호가 단위", "index": 0}, "liquidity": {"text": "유동성", "index": 1}}}]}]}]},
-  "targets": tgt(f"SELECT market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, buy_total_bp_10m / 100 AS total10_now, "
-                 f"tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today FROM {NOW} n "
+  "targets": tgt(f"SELECT n.market AS market, spread_vs_usual AS x, half_spread_bp / 100 AS spread_now, usual_half_spread_bp / 100 AS spread_usual, buy_cost_bp_10m / 100 AS cost10_now, usual_buy_cost_bp_10m / 100 AS cost10_usual, buy_total_bp_10m / 100 AS total10_now, "
+                 f"tick_bp_p50 / 100 AS tick_pct, spread_driver AS driver, mid_last, toFloat64(v.amt) / 1e8 AS amt_today, d.basis AS basis FROM {NOW} n "
+                 f"LEFT JOIN (SELECT market AS dm, {BASIS} AS basis FROM {PROF}) d ON n.market = d.dm "
                  f"LEFT JOIN (SELECT market, sum(amount) AS amt FROM mp2.int_upbit_ohlcv_1m WHERE window_start >= {TODAY} GROUP BY market) v ON n.market = v.market "
                  f"WHERE isFinite(spread_vs_usual) ORDER BY spread_vs_usual DESC LIMIT 50")},
  {"id": 9, "type": "table", "title": "종목별 평소 비용 (최근 14일, 매일 00:30 UTC 갱신)", "datasource": DS, "gridPos": {"h": 10, "w": 24, "x": 0, "y": 30},
   "options": {"showHeader": True, "sortBy": [{"desc": True, "displayName": "스프레드 비용"}]},
   "fieldConfig": {"defaults": {}, "overrides": [{"matcher": {"id": "byName", "options": "market"}, "properties": [{"id": "displayName", "value": "종목"}, {"id": "custom.width", "value": 130}]}, unit("spread", "percent", 3, "스프레드 비용"), unit("spread_p90", "percent", 3, "나쁠 때 (상위 10%)"), unit("tick_pct", "percent", 3, "호가 한 칸"),
                                 unit("ticks", "none", 2, "스프레드 칸 수"), unit("d3", "percent", 3, "호가 비용 300만"), unit("d10", "percent", 3, "호가 비용 1,000만"), unit("d30", "percent", 3, "호가 비용 3,000만"),
-                                unit("wide", "percentunit", 1, "넓었던 시간 비율"), unit("max_krw", "locale", 0, "계산 가능 최대 금액 (원)"), unit("mid", "locale", None, "가격 (원)"),
+                                unit("wide", "percentunit", 1, "넓었던 시간 비율"), unit("max_krw", "locale", 0, "계산 가능 최대 금액 (원)"), unit("mid", "locale", None, "가격 (원)"), BASIS_COL,
                                 {"matcher": {"id": "byName", "options": "driver"}, "properties": [{"id": "displayName", "value": "스프레드를 정하는 것"},
                                  {"id": "mappings", "value": [{"type": "value", "options": {"tick_bound": {"text": "호가 단위", "index": 0}, "liquidity": {"text": "유동성", "index": 1}}}]}]}]},
   "targets": tgt(f"SELECT market, mid_p50 AS mid, half_spread_bp_p50 / 100 AS spread, half_spread_bp_p90 / 100 AS spread_p90, tick_bp_p50 / 100 AS tick_pct, spread_ticks_p50 AS ticks, spread_driver AS driver, "
-                 f"buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw FROM {PROF} ORDER BY half_spread_bp_p50 DESC")},
+                 f"buy_depth_bp_3m_p50 / 100 AS d3, buy_depth_bp_10m_p50 / 100 AS d10, buy_depth_bp_30m_p50 / 100 AS d30, wide_share AS wide, max_answerable_krw AS max_krw, {BASIS} AS basis FROM {PROF} ORDER BY half_spread_bp_p50 DESC")},
 ]
 dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-exec-cost", "title": "체결 비용 · 종목별 유동성", "tags": ["mp2", "exec-cost"], "schemaVersion": 39, "version": 1,
         "timezone": "Asia/Seoul", "time": {"from": "now-1h", "to": "now"}, "refresh": "30s",
