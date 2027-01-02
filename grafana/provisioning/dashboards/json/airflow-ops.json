@@ -482,10 +482,6 @@
                 "value": "작업"
               },
               {
-                "id": "custom.width",
-                "value": 158
-              },
-              {
                 "id": "custom.align",
                 "value": "left"
               }
@@ -500,10 +496,6 @@
               {
                 "id": "displayName",
                 "value": "DAG"
-              },
-              {
-                "id": "custom.width",
-                "value": 138
               },
               {
                 "id": "custom.align",
@@ -523,7 +515,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 96
+                "value": 104
               }
             ]
           },
@@ -701,7 +693,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 72
+                "value": 80
               }
             ]
           },
@@ -725,7 +717,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 72
+                "value": 80
               }
             ]
           }

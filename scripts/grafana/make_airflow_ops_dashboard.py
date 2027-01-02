@@ -75,9 +75,9 @@ panels = [
  stat(15, "기록 옮긴 지", f"SELECT dateDiff('second', max(synced_at), now()) AS v FROM {DR}", 20, 3, [{"color": SKY, "value": None}, {"color": ORANGE, "value": 1500}, {"color": RED, "value": 3600}], "s", 0,
       "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다. 25분부터 주황, 1시간부터 빨강."),
  {"id": 21, "type": "table", "title": "작업별 상태 (최근 7일, 시각은 UTC)", "datasource": DS, "gridPos": {"h": 15, "w": 13, "x": 0, "y": 7}, "options": {"showHeader": True, "cellHeight": "sm"},
-  "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("job", "작업", width=158, extra=[LEFT]), col("dag", "DAG", width=138, extra=[LEFT]),
-      col("last_start", "마지막 실행", width=96), col("last_state", "결과", width=54, extra=[TXT, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=66),
-      col("runs", "실행", "locale", 0, width=56), col("ok_pct", "성공률", "percent", 1, width=70, extra=[TXT, OK_T]), col("avg_sec", "평균", "s", 0, width=72), col("max_sec", "최대", "s", 0, width=72)]},
+  "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("job", "작업", extra=[LEFT]), col("dag", "DAG", extra=[LEFT]),
+      col("last_start", "마지막 실행", width=104), col("last_state", "결과", width=54, extra=[TXT, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=66),
+      col("runs", "실행", "locale", 0, width=56), col("ok_pct", "성공률", "percent", 1, width=70, extra=[TXT, OK_T]), col("avg_sec", "평균", "s", 0, width=80), col("max_sec", "최대", "s", 0, width=80)]},
   "targets": tgt(f"SELECT {LABEL} AS job, dag_id AS dag, formatDateTime(max(start_date), '%m-%d %H:%i') AS last_start, argMax(state, start_date) AS last_state, argMax(duration_sec, start_date) AS last_sec, count() AS runs, "
                  f"100 * countIf(state = 'success') / greatest(countIf(state IN ('success', 'failed')), 1) AS ok_pct, avgIf(duration_sec, state = 'success') AS avg_sec, maxIf(duration_sec, state = 'success') AS max_sec "
                  f"FROM {DR} WHERE {W7} GROUP BY dag_id ORDER BY runs DESC")},
