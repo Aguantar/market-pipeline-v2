@@ -48,7 +48,8 @@ class Sink:
         self.writer = filesink.ChunkWriter(DATA_ROOT, source, stream)
         # 11-24 (docs/01 §10 #3): 수집기는 파싱하지 않는다. 봉투를 envelopes(Null) 에 넣고 MV(sql_parse) 가 raw_* 로 파싱한다.
         self.batcher = chsink.CHBatcher(client, schema.ENVELOPES)
-        self.client = client
+        # 공백 기록은 따로 연 연결로 보낸다. 배처와 같은 클라이언트를 쓰면 스레드의 묶음 INSERT 와 겹칠 때 거부돼 공백 한 줄이 빠졌다 (12-25, docs/12 §0)
+        self.gap_client = ch_client()
         self.recv = self.parsed = self.skipped = self.parse_err = 0
         self.lag_ms: list[int] = []
         self._ev_key = schema.EVENT_TS_KEY[(source, stream)]
@@ -75,7 +76,7 @@ class Sink:
 
     def record_gap(self, conn: str, from_ms: int, to_ms: int, reason: str) -> None:
         try:
-            self.client.insert("collector_gaps", [(self.source, self.stream, conn, _dt(from_ms), _dt(to_ms), reason)],
+            self.gap_client.insert("collector_gaps", [(self.source, self.stream, conn, _dt(from_ms), _dt(to_ms), reason)],
                                column_names=["source", "stream", "conn", "from_ts", "to_ts", "reason"])
         except Exception as e:  # noqa: BLE001
             log.warning("gap record failed: %s", e)
