@@ -34,15 +34,15 @@ panels = [
   "**수집 품질** = 모은 체결이 거래소가 공식으로 발표하는 값과 얼마나 같은가, 얼마나 끊겼고 얼마나 다시 메웠는가  ·  하루에 한 번 갱신(전날 분)\n\n"
   "**일치율** = 우리가 모은 체결량 ÷ 거래소 1시간 봉의 체결량 (Upbit 은 거래량, Binance 는 체결 건수). (종목, 시간) 한 칸씩 비교한다.  ·  "
   "체결은 끊긴 구간을 거래소 API 로 다시 받아 메운다. **호가는 다시 받을 방법이 없어 끊긴 시간이 그대로 남는다.**"}},
- stat(2, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 4, GREEN_100, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background"),
- stat(3, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 4, GREEN_100, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background"),
+ stat(2, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 4, GREEN_100, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
+ stat(3, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 4, GREEN_100, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background_solid"),
  stat(4, "99% 미만 칸 · 7일", f"SELECT (SELECT sum(cells_below_99) FROM {UP} WHERE day_utc >= today() - 7) + (SELECT sum(cells_below_99) FROM {BN} WHERE day_utc >= today() - 7) AS v", 8, 4, ZERO_GOOD, "locale", 0,
-      "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸 수. 두 거래소 합.", mode="background"),
+      "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸 수. 두 거래소 합.", mode="background_solid"),
  stat(5, "되살릴 수 없는 칸", f"SELECT (SELECT sum(cells_unrecoverable) FROM {UP}) + (SELECT sum(cells_unrecoverable) FROM {BN}) AS v", 12, 4, PLAIN, "locale", 0,
       "거래소가 더는 과거 체결을 주지 않아(상장 폐지, 조회 기한 초과) 메울 수 없다고 판정한 칸. 2026-11-24 부터 누적."),
  stat(6, "다시 받아 메운 체결", f"SELECT sum(rows_new) / 1e4 AS v FROM {BF} WHERE status = 'ok'", 16, 4, BLUE, "suffix:만 건", 1, "끊긴 구간·부족한 칸을 거래소 API 로 다시 받아 새로 넣은 체결 건수. 이미 있던 건은 세지 않는다."),
  stat(7, "집계 후 경과", f"SELECT dateDiff('second', max(reconciled_at), now()) AS v FROM {UP}", 20, 4, [{"color": "green", "value": None}, {"color": "orange", "value": 93600}, {"color": "red", "value": 180000}], "s", 0,
-      "Upbit 대조가 마지막으로 돈 뒤 지난 시간. 매일 06:35 UTC 에 돈다. 26시간까지 초록.", mode="background"),
+      "Upbit 대조가 마지막으로 돈 뒤 지난 시간. 매일 06:35 UTC 에 돈다. 26시간까지 초록.", mode="background_solid"),
  series(8, "날짜별 체결 일치율", f"SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, weighted_pct AS upbit FROM {UP} WHERE {SINCE}) u "
         f"FULL JOIN (SELECT toDateTime(day_utc) AS time, weighted_pct AS binance FROM {BN} WHERE {SINCE}) b USING (time) ORDER BY time", 0, 7, "percent", "100 에 가까울수록 좋다. 세로축은 99% 부터.", 3, 99),
  series(9, "날짜별 99% 미만 칸 수", f"SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, cells_below_99 AS upbit FROM {UP} WHERE {SINCE}) u "

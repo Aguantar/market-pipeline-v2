@@ -53,7 +53,7 @@
         "y": 3
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {
@@ -119,7 +119,7 @@
         "y": 3
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {
@@ -185,7 +185,7 @@
         "y": 3
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {
@@ -363,7 +363,7 @@
         "y": 3
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {

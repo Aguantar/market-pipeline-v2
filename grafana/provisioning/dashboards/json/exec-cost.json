@@ -60,7 +60,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "⚠ 평소보다 넓은 종목 (1.5배↑)",
+      "title": "⚠ 평소보다 넓은 종목",
       "description": "",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -73,7 +73,7 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {
@@ -298,7 +298,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "1,000만 총비용 +수수료",
+      "title": "1,000만 총비용",
       "description": "종목 중앙값(직전 60분). 스프레드 비용 + 호가 비용 + 거래 수수료 0.05%.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -427,7 +427,7 @@
         "y": 2
       },
       "options": {
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "reduceOptions": {

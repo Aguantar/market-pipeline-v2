@@ -147,7 +147,7 @@ services:
 
   # 12-31: 체결 비용 화면(docs/12 §13). 127.0.0.1 에만 연다 - 바깥 공개는 Oracle Caddy 에 문(basic_auth)을 단 뒤에. 익명 접근은 켜지 않았다.
   grafana:
-    image: grafana/grafana:11.0.0
+    image: grafana/grafana:12.4.18     # 01-02: 11.0.0(2024-05, 패치 끊김) → 12.4 줄의 최신 패치. 13.4.1 은 메모리 약 300MB 라 보류 (docs/12 §25)
     container_name: mp2-grafana
     ports: ["127.0.0.1:3000:3000"]
     environment:
@@ -165,7 +165,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning
     depends_on: { clickhouse: { condition: service_healthy } }
     restart: unless-stopped
-    deploy: { resources: { limits: { memory: 256M } } }
+    deploy: { resources: { limits: { memory: 384M } } }
 
 volumes:
   clickhouse_data:
