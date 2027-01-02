@@ -154,6 +154,10 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD}"
       GF_INSTALL_PLUGINS: grafana-clickhouse-datasource 4.26.0     # 12-31 설치된 버전으로 고정
+      # 로그인 없이 보기 전용(Viewer)으로 본다. 편집·설정은 admin 로그인만. 보는 사람이 보낼 수 있는 쿼리는 clickhouse/ddl/009_grafana_ro.sql 이 좁힌다 (docs/12 §25)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_HIDE_VERSION: "true"
       CH_GRAFANA_PASSWORD: "${CLICKHOUSE_GRAFANA_PASSWORD}"     # 읽기 전용 계정 grafana_ro (grafana/provisioning/datasources/clickhouse.yml)
       TZ: UTC
     volumes:
