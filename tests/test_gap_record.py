@@ -4,7 +4,7 @@
 def test_record_gap_does_not_share_the_batch_client(monkeypatch, tmp_path):
     """공백 기록은 체결 묶음 INSERT 와 다른 연결로 나가야 한다.
     같은 clickhouse_connect 클라이언트를 쓰면 스레드의 묶음 INSERT 와 겹칠 때
-    'concurrent queries within the same session' 으로 거부되고 공백 한 줄이 빠진다 (12-25 06:24, docs/12 §0)."""
+    'concurrent queries within the same session' 으로 거부되고 공백 한 줄이 빠진다 (12-25 06:24, docs/12 §27)."""
     from pipeline.collectors import base
 
     class Fake:
