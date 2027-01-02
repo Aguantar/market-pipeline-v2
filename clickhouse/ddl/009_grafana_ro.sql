@@ -13,6 +13,7 @@ GRANT SELECT ON mp2.dq_collector_gaps_daily TO grafana_ro;
 GRANT SELECT ON mp2.dq_ingest_daily TO grafana_ro;
 GRANT SELECT ON mp2.backfill_runs TO grafana_ro;
 GRANT SELECT ON mp2.ops_metrics_5m TO grafana_ro;
+GRANT SELECT ON mp2.compaction_runs TO grafana_ro;
 
 -- 0 은 "한도 없음" 이라 MIN 도 건다.
 ALTER USER grafana_ro SETTINGS

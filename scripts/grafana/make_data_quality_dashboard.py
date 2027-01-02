@@ -1,79 +1,131 @@
-"""수집 품질 화면(grafana/provisioning/dashboards/json/data-quality.json)을 만든다. 저장소 루트에서 실행.
-보여 주는 것은 이미 쌓이는 품질 표뿐이다: 거래소 공식 값과의 대조(dq_*_reconcile_daily), 끊긴 시간(dq_collector_gaps_daily),
-다시 받아 메운 건수(backfill_runs), 수신 지연·수집량(dq_ingest_daily, 5분 간격 ops_metrics_5m). 중복률은 날짜별로 쌓는 표가 없어 넣지 않았다.
-위에서 아래로: 한 줄 설명 → 큰 숫자 6개 → 날짜별 일치 상태 띠 → 지금 들어오는 양 · 끊긴 시간 → 수신 지연 · 99% 미만 칸 → 날짜별 표."""
+"""수집 품질·성능 화면(grafana/provisioning/dashboards/json/data-quality.json)을 만든다. 저장소 루트에서 실행.
+같이 일하는 데이터 엔지니어가 물을 순서로 다섯 구역: ① 지금 들어오고 있나(신선도·처리량·지연) ② 빠진 게 없나(거래소 값과 대조)
+③ 얼마나 끊기나(가동률·끊긴 시간) ④ 자원은 버티나(메모리·디스크·변환 시간) ⑤ 날짜별 표.
+읽는 표는 이미 쌓이는 것뿐이다: ops_metrics_5m(5분), dq_*_reconcile_daily, dq_collector_gaps_daily, dq_ingest_daily, backfill_runs, compaction_runs.
+중복률은 날짜별로 쌓는 표가 없어 넣지 않았다. 색: 상태를 뜻하는 칸은 초록·주황·빨강, 흐름 넷은 고정색(주황·파랑·노랑·보라), 나머지 숫자는 칸마다 다른 색."""
 import json
 DS = {"type": "grafana-clickhouse-datasource", "uid": "mp2-clickhouse"}
 DAYS = 40
-UP, BN, GAPS, ING, BF, OPS = ("mp2.dq_upbit_reconcile_daily", "mp2.dq_binance_reconcile_daily", "mp2.dq_collector_gaps_daily", "mp2.dq_ingest_daily", "mp2.backfill_runs", "mp2.ops_metrics_5m")
+UP, BN, GAPS, ING, BF, OPS, CMP = ("mp2.dq_upbit_reconcile_daily", "mp2.dq_binance_reconcile_daily", "mp2.dq_collector_gaps_daily", "mp2.dq_ingest_daily", "mp2.backfill_runs", "mp2.ops_metrics_5m", "mp2.compaction_runs")
 SINCE = f"day_utc >= today() - {DAYS}"
-# 일치율 색: 99% 미만 빨강, 99.9% 미만 주황, 99.99% 미만 연두, 그 이상 초록
-PCT = [{"color": "#E02F44", "value": None}, {"color": "#FF9830", "value": 99}, {"color": "#96D98D", "value": 99.9}, {"color": "#37A34A", "value": 99.99}]
-BLUE = [{"color": "#5794F2", "value": None}]
-PURPLE = [{"color": "#B877D9", "value": None}]
-STREAM_COLORS = {"upbit/trades": "#FF9830", "upbit/orderbook": "#5794F2", "binance/trades": "#FADE2A", "binance/depth": "#73BF69"}
+LATEST = f"ts = (SELECT max(ts) FROM {OPS})"
+GREEN, LIME, ORANGE, RED = "#37A34A", "#96D98D", "#FF9830", "#E02F44"
+PCT = [{"color": RED, "value": None}, {"color": ORANGE, "value": 99}, {"color": LIME, "value": 99.9}, {"color": GREEN, "value": 99.99}]
+def fixed(c): return [{"color": c, "value": None}]
+BLUE, PURPLE, TEAL, PINK, YELLOW, SKY = "#3D8BFF", "#B877D9", "#19C8B9", "#FF6EB4", "#F2CC0C", "#6ED0E0"
+STREAMS = {"upbit/trades": ("Upbit 체결", "#FF780A"), "upbit/orderbook": ("Upbit 호가", "#3D8BFF"), "binance/trades": ("Binance 체결", "#F2CC0C"), "binance/depth": ("Binance 호가", "#B877D9")}
 def tgt(sql, ts=False): return [{"datasource": DS, "rawSql": sql, "format": 0 if ts else 1, "queryType": "timeseries" if ts else "table", "editorType": "sql", "refId": "A"}]
-def stat(i, title, sql, x, w, steps, unit=None, decimals=None, desc="", mode="value", spark=False):
+def row(i, title, y): return {"id": i, "type": "row", "title": title, "collapsed": False, "gridPos": {"h": 1, "w": 24, "x": 0, "y": y}, "panels": []}
+def stat(i, title, sql, x, y, w, steps, unit=None, decimals=None, desc="", mode="value", spark=None, h=4):
     d = {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps}}
     if unit: d["unit"] = unit
     if decimals is not None: d["decimals"] = decimals
-    p = {"id": i, "type": "stat", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": 5, "w": w, "x": x, "y": 2},
+    p = {"id": i, "type": "stat", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": h, "w": w, "x": x, "y": y},
          "options": {"colorMode": mode, "graphMode": "area" if spark else "none", "justifyMode": "center", "textMode": "value", "reduceOptions": {"calcs": ["lastNotNull"]}},
-         "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql, ts=spark)}
-    if spark: p["timeFrom"] = "6h"; p["hideTimeOverride"] = True   # 화면 기간(40일)과 무관하게 아래 선은 최근 6시간
+         "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql, ts=bool(spark))}
+    if spark: p["timeFrom"] = spark; p["hideTimeOverride"] = True   # 화면 기간과 무관하게 아래 선의 기간을 고정
     return p
+def gauge(i, title, sql, x, y, w, steps, unit, lo, hi, desc="", decimals=None):
+    d = {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps}, "unit": unit, "min": lo, "max": hi}
+    if decimals is not None: d["decimals"] = decimals
+    return {"id": i, "type": "gauge", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": 6, "w": w, "x": x, "y": y},
+            "options": {"showThresholdLabels": False, "showThresholdMarkers": True, "reduceOptions": {"calcs": ["lastNotNull"]}}, "fieldConfig": {"defaults": d, "overrides": []}, "targets": tgt(sql)}
 def col(name, disp, unit=None, dec=None, width=None, extra=()):
     p = [{"id": "displayName", "value": disp}] + ([{"id": "unit", "value": unit}] if unit else []) + ([{"id": "decimals", "value": dec}] if dec is not None else []) + ([{"id": "custom.width", "value": width}] if width else []) + list(extra)
     return {"matcher": {"id": "byName", "options": name}, "properties": p}
-def stream_overrides(): return [{"matcher": {"id": "byName", "options": k}, "properties": [{"id": "color", "value": {"fixedColor": v, "mode": "fixed"}}]} for k, v in STREAM_COLORS.items()]
-def series(i, title, sql, x, y, unit, desc="", dec=None, lo=None, hi=None, bars=False, area=False, by=None, overrides=(), time_from=None, w=12):
-    if bars: c = {"drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "stacking": {"mode": "normal"}}
-    elif area: c = {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 45, "stacking": {"mode": "normal"}, "showPoints": "never"}
-    else: c = {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never"}
+def paint(name, c, disp=None, extra=()):
+    return {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "color", "value": {"fixedColor": c, "mode": "fixed"}}] + ([{"id": "displayName", "value": disp}] if disp else []) + list(extra)}
+def stream_overrides(): return [paint(k, c, n) for k, (n, c) in STREAMS.items()]
+def series(i, title, sql, x, y, w, unit, desc="", dec=None, lo=None, hi=None, kind="line", by=None, overrides=(), time_from=None, h=8, steps=None, log=False):
+    c = {"bars": {"drawStyle": "bars", "fillOpacity": 85, "lineWidth": 0, "stacking": {"mode": "normal"}},
+         "area": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 70, "gradientMode": "none", "stacking": {"mode": "normal"}, "showPoints": "never"},
+         "line": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 12, "gradientMode": "opacity", "showPoints": "never"}}[kind]
     d = {"custom": c, "unit": unit}
     if dec is not None: d["decimals"] = dec
     if lo is not None: d["min"] = lo
     if hi is not None: d["max"] = hi
     if by: d["displayName"] = "${__field.labels." + by + "}"
-    p = {"id": i, "type": "timeseries", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": 8, "w": w, "x": x, "y": y},
+    if log: c["scaleDistribution"] = {"type": "log", "log": 10}
+    if steps: d["thresholds"] = {"mode": "absolute", "steps": steps}; c["thresholdsStyle"] = {"mode": "dashed"}
+    p = {"id": i, "type": "timeseries", "title": title, "description": desc, "datasource": DS, "gridPos": {"h": h, "w": w, "x": x, "y": y},
          "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc"}}, "fieldConfig": {"defaults": d, "overrides": list(overrides)}, "targets": tgt(sql, ts=True)}
     if time_from: p["timeFrom"] = time_from; p["hideTimeOverride"] = True
     return p
 BG = {"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}}
 PCT_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": PCT}}
-BAD_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": "#FF9830", "value": 1}]}}
+BAD_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": ORANGE, "value": 1}]}}
+FRESH = [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 5000}, {"color": RED, "value": 30000}]
 panels = [
  {"id": 1, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
-  "**수집 품질** · 모은 체결을 거래소가 공식 발표하는 1시간 봉과 (종목, 시간) 한 칸씩 대조한다. 끊긴 구간의 체결은 거래소 API 로 다시 받아 메우고, **호가는 다시 받을 방법이 없어 끊긴 시간이 그대로 남는다.** · 대조는 하루 한 번(전날 분), 수집량·지연은 5분마다 갱신"}},
- stat(2, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
- stat(3, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background_solid"),
- stat(4, "99% 미만 칸 없이 연속", f"SELECT dateDiff('day', max(d), (SELECT max(day_utc) FROM {UP})) AS v FROM (SELECT day_utc AS d FROM {UP} WHERE cells_below_99 > 0 UNION ALL SELECT day_utc AS d FROM {BN} WHERE cells_below_99 > 0)",
-      8, 4, [{"color": "#FF9830", "value": None}, {"color": "#37A34A", "value": 7}], "suffix:일", 0, "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸이 두 거래소 어디에도 없었던 날이 며칠째인가.", mode="background_solid"),
- stat(5, "누적 수집", f"SELECT sum(rows) / 1e8 AS v FROM {ING}", 12, 4, BLUE, "suffix:억 건", 1, "2026-11-24 부터 네 흐름(Upbit 체결·호가, Binance 체결·호가)으로 받은 메시지 수."),
- stat(6, "지금 수집 속도", f"SELECT ts AS time, sum(rows_5m) / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 6 HOUR GROUP BY ts ORDER BY ts", 16, 4, BLUE, "suffix:건/초", 0,
-      "최근 5분 동안 네 흐름으로 받은 메시지 수를 초당으로. 아래 선은 최근 6시간.", spark=True),
- stat(7, "수신 지연 (Upbit 체결)", f"SELECT ts AS time, lag_p50_ms AS v FROM {OPS} WHERE stream = 'upbit/trades' AND ts >= now() - INTERVAL 6 HOUR ORDER BY ts", 20, 4, PURPLE, "ms", 0,
-      "거래소가 찍은 시각과 우리가 받은 시각의 차이, 최근 5분의 중앙값. 아래 선은 최근 6시간.", spark=True),
- {"id": 8, "type": "status-history", "title": f"날짜별 체결 일치율 (최근 {DAYS}일, 한 칸 = 하루)", "datasource": DS, "gridPos": {"h": 5, "w": 24, "x": 0, "y": 7},
+  "**수집 품질 · 성능** · Upbit·Binance 의 체결과 호가 네 흐름을 받는 파이프라인이 **지금 들어오고 있는지, 빠진 게 없는지, 얼마나 끊기는지, 자원이 버티는지**를 위에서 아래로 보여 준다. "
+  "① ④ 는 5분마다, ② ③ 은 하루 한 번(전날 분) 갱신 · 시각은 UTC"}},
+
+ row(100, "① 지금 들어오고 있나  ·  왼쪽 네 칸은 신선도(받은 데이터가 조회 가능해지기까지) · 처리량 · 지연", 2),
+ *[stat(10 + k, n, f"SELECT freshness_ms AS v FROM {OPS} WHERE stream = '{s}' AND {LATEST}", 3 * k, 3, 3, FRESH, "ms", 0,
+        "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.", mode="background_solid", h=5)
+   for k, (s, (n, _)) in enumerate(STREAMS.items())],
+ stat(15, "수집 속도", f"SELECT ts AS time, sum(rows_5m) / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 24 HOUR GROUP BY ts ORDER BY ts", 12, 3, 4, fixed(BLUE), "suffix:건/초", 0,
+      "최근 5분 동안 네 흐름으로 받은 메시지 수를 초당으로. 아래 선은 최근 24시간.", spark="24h", h=5),
+ stat(16, "수신 지연 · Upbit 체결", f"SELECT ts AS time, lag_p50_ms AS v FROM {OPS} WHERE stream = 'upbit/trades' AND ts >= now() - INTERVAL 24 HOUR ORDER BY ts", 16, 3, 4, fixed(PURPLE), "ms", 0,
+      "거래소가 찍은 체결 시각과 우리가 받은 시각의 차이, 최근 5분의 중앙값. 아래 선은 최근 24시간.", spark="24h", h=5),
+ stat(17, "최근 1시간 재접속", f"SELECT sum(gaps_1h) AS v FROM {OPS} WHERE stream != 'host' AND {LATEST}", 20, 3, 4, [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 8}, {"color": RED, "value": 20}], "suffix:회", 0,
+      "네 수집기가 최근 1시간 동안 끊겼다 다시 붙은 횟수. 거래소가 주기적으로 끊는 것이 섞여 있어 0 이 아닌 것이 보통이다. 8회부터 주황, 20회부터 빨강.", mode="background_solid", h=5),
+ series(18, "들어오는 양 (최근 24시간, 초당 건수)", f"SELECT ts AS time, stream AS s, rows_5m / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 24 HOUR ORDER BY ts", 0, 8, 15, "suffix:건/초",
+        "5분마다 잰 네 흐름의 수신량을 쌓아 그린 것.", 0, 0, kind="area", by="s", overrides=stream_overrides(), time_from="24h"),
+ series(19, "수신 지연 (최근 24시간)", f"SELECT ts AS time, maxIf(lag_p50_ms, stream = 'upbit/trades') AS t50, maxIf(lag_p95_ms, stream = 'upbit/trades') AS t95, maxIf(lag_p95_ms, stream = 'upbit/orderbook') AS o95 "
+        f"FROM {OPS} WHERE stream LIKE 'upbit/%' AND ts >= now() - INTERVAL 24 HOUR GROUP BY ts ORDER BY ts", 15, 8, 9, "ms",
+        "거래소 시각과 수신 시각의 차이. 중앙값과 느린 쪽 5%. 세로축은 로그 눈금(순간적으로 몇 초까지 튀는 때가 있어서). Binance 는 거래소 시계와 우리 시계가 어긋나 값이 0 근처나 음수로 나와 뺐다.", 0, None,
+        overrides=[paint("t50", "#FF780A", "Upbit 체결 · 중앙값"), paint("t95", PINK, "Upbit 체결 · 느린 5%"), paint("o95", "#3D8BFF", "Upbit 호가 · 느린 5%")], time_from="24h", log=True),
+
+ row(101, "② 빠진 게 없나  ·  거래소 공식 값과 대조", 16),
+ stat(20, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
+ stat(21, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background_solid"),
+ stat(22, "99% 미만 칸 없이 연속", f"SELECT dateDiff('day', max(d), (SELECT max(day_utc) FROM {UP})) AS v FROM (SELECT day_utc AS d FROM {UP} WHERE cells_below_99 > 0 UNION ALL SELECT day_utc AS d FROM {BN} WHERE cells_below_99 > 0)",
+      8, 17, 4, [{"color": ORANGE, "value": None}, {"color": GREEN, "value": 7}], "suffix:일", 0, "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸이 두 거래소 어디에도 없었던 날이 며칠째인가.", mode="background_solid"),
+ stat(23, "다시 받아 메운 체결", f"SELECT sum(rows_new) / 1e4 AS v FROM {BF} WHERE status = 'ok'", 12, 17, 4, fixed(TEAL), "suffix:만 건", 1, "끊긴 구간·부족한 칸을 거래소 API 로 다시 받아 새로 넣은 체결 건수(2026-11-24 부터). 이미 있던 건은 세지 않는다."),
+ stat(24, "되살릴 수 없는 칸", f"SELECT (SELECT sum(cells_unrecoverable) FROM {UP}) + (SELECT sum(cells_unrecoverable) FROM {BN}) AS v", 16, 17, 4, fixed(PINK), "suffix:칸", 0,
+      "거래소가 더는 과거 체결을 주지 않아(상장 폐지, 조회 기한 초과) 메울 수 없다고 판정한 (종목, 시간) 칸. 2026-11-24 부터 누적. 하루에 비교하는 칸은 두 거래소 합쳐 약 2만."),
+ stat(25, "누적 수집", f"SELECT sum(rows) / 1e8 AS v FROM {ING}", 20, 17, 4, fixed(SKY), "suffix:억 건", 1, "2026-11-24 부터 네 흐름으로 받은 메시지 수."),
+ {"id": 26, "type": "status-history", "title": f"날짜별 체결 일치율 (최근 {DAYS}일, 한 칸 = 하루)", "datasource": DS, "gridPos": {"h": 4, "w": 24, "x": 0, "y": 21},
   "description": "초록 99.99% 이상 · 연두 99.9% 이상 · 주황 99% 이상 · 빨강 99% 미만. 칸에 마우스를 올리면 값이 보인다.",
   "options": {"showValue": "never", "rowHeight": 0.85, "colWidth": 0.92, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": False}, "tooltip": {"mode": "single"}},
   "fieldConfig": {"defaults": {"unit": "percent", "decimals": 3, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": PCT}, "custom": {"fillOpacity": 90, "lineWidth": 1}},
                   "overrides": [col("upbit", "Upbit"), col("binance", "Binance")]},
   "targets": tgt(f"SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, weighted_pct AS upbit FROM {UP} WHERE {SINCE}) u "
                  f"FULL JOIN (SELECT toDateTime(day_utc) AS time, weighted_pct AS binance FROM {BN} WHERE {SINCE}) b USING (time) ORDER BY time", ts=True)},
- series(9, "지금 들어오는 양 (최근 6시간, 초당 건수)", f"SELECT ts AS time, stream AS s, rows_5m / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 6 HOUR ORDER BY ts", 0, 12, "suffix:건/초",
-        "5분마다 잰 네 흐름의 수신량. 쌓아서 그린다.", 0, 0, area=True, by="s", overrides=stream_overrides(), time_from="6h"),
- series(10, "날짜별 끊긴 시간 (초)", f"SELECT toDateTime(day_utc) AS time, concat(source, '/', stream) AS s, sum(gap_sec_total) AS v FROM {GAPS} WHERE {SINCE} GROUP BY time, s ORDER BY time", 12, 12, "s",
-        "수집기가 스스로 적은 끊김(재접속, 배포, 무응답)의 하루 합을 쌓은 것. 체결은 다시 받아 메우고 호가는 남는다. 세로축은 10분에서 자른다 - 12-22~23 은 장비를 옮기느라 약 14.6시간 꺼져 있어 막대가 위로 잘린다.",
-        0, 0, 600, bars=True, by="s", overrides=stream_overrides()),
- series(11, "날짜별 수신 지연 (느린 쪽 5%)", f"SELECT toDateTime(day_utc) AS time, stream AS s, lag_p95_ms AS v FROM {ING} WHERE {SINCE} AND stream LIKE 'upbit/%' ORDER BY time", 0, 20, "ms",
-        "거래소가 찍은 시각과 우리가 받은 시각의 차이, 하루 중 느린 쪽 5% 지점. Binance 는 거래소 시계와 우리 시계의 차이 때문에 값이 0 근처나 음수로 나와 뺐다.", 0, 0, by="s", overrides=stream_overrides()),
- series(12, "날짜별 99% 미만 칸 수", f"SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, cells_below_99 AS upbit FROM {UP} WHERE {SINCE}) u "
-        f"FULL JOIN (SELECT toDateTime(day_utc) AS time, cells_below_99 AS binance FROM {BN} WHERE {SINCE}) b USING (time) ORDER BY time", 12, 20, "locale",
-        "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸. 0 이 정상. 하루에 비교하는 칸은 Upbit 약 7천, Binance 약 1만 3천.", 0, 0, bars=True,
-        overrides=[{"matcher": {"id": "byName", "options": "upbit"}, "properties": [{"id": "color", "value": {"fixedColor": "#5794F2", "mode": "fixed"}}, {"id": "displayName", "value": "Upbit"}]},
-                   {"matcher": {"id": "byName", "options": "binance"}, "properties": [{"id": "color", "value": {"fixedColor": "#FADE2A", "mode": "fixed"}}, {"id": "displayName", "value": "Binance"}]}]),
- {"id": 13, "type": "table", "title": f"날짜별 요약 (최근 {DAYS}일)", "datasource": DS, "gridPos": {"h": 11, "w": 24, "x": 0, "y": 28}, "options": {"showHeader": True, "cellHeight": "sm"},
+
+ row(102, "③ 얼마나 끊기나  ·  가동률과 끊긴 시간", 25),
+ {"id": 30, "type": "bargauge", "title": "가동률 (최근 7일)", "datasource": DS, "gridPos": {"h": 8, "w": 8, "x": 0, "y": 26},
+  "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작한다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
+  "options": {"displayMode": "basic", "orientation": "horizontal", "showUnfilled": True, "valueMode": "color", "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}},
+  "fieldConfig": {"defaults": {"unit": "percent", "decimals": 3, "min": 99.8, "max": 100, "color": {"mode": "thresholds"},
+                               "thresholds": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 99.9}, {"color": GREEN, "value": 99.95}]}},
+                  "overrides": [col("ut", "Upbit 체결"), col("uo", "Upbit 호가"), col("bt", "Binance 체결"), col("bd", "Binance 호가")]},
+  "targets": tgt("SELECT 100 * (1 - sumIf(gap_sec_total, source = 'upbit' AND stream = 'trades') / 604800) AS ut, 100 * (1 - sumIf(gap_sec_total, source = 'upbit' AND stream = 'orderbook') / 604800) AS uo, "
+                 "100 * (1 - sumIf(gap_sec_total, source = 'binance' AND stream = 'trades') / 604800) AS bt, 100 * (1 - sumIf(gap_sec_total, source = 'binance' AND stream = 'depth') / 604800) AS bd "
+                 f"FROM {GAPS} WHERE day_utc >= today() - 7 AND day_utc < today()")},
+ series(31, "날짜별 끊긴 시간", f"SELECT toDateTime(day_utc) AS time, concat(source, '/', stream) AS s, sum(gap_sec_total) AS v FROM {GAPS} WHERE {SINCE} GROUP BY time, s ORDER BY time", 8, 26, 16, "s",
+        "수집기가 스스로 적은 끊김(재접속, 배포, 무응답)의 하루 합을 쌓은 것. 세로축은 10분에서 자른다 - 12-22~23 은 장비를 옮기느라 약 14.6시간 꺼져 있어 막대가 위로 잘린다.",
+        0, 0, 600, kind="bars", by="s", overrides=stream_overrides()),
+
+ row(103, "④ 자원은 버티나  ·  메모리 · 디스크 · 변환", 34),
+ gauge(40, "ClickHouse 메모리", f"SELECT ch_mem_mb AS v FROM {OPS} WHERE stream = 'host' AND {LATEST}", 0, 35, 6, [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 2000}, {"color": RED, "value": 2458}], "decmbytes", 0, 3072,
+       "ClickHouse 컨테이너가 쓰는 메모리. 눈금 끝은 컨테이너 한도 3GiB, 빨강은 서버가 쿼리를 거부하기 시작하는 2.4GiB.", 2),
+ gauge(41, "디스크 여유", f"SELECT disk_free_gb AS v FROM {OPS} WHERE stream = 'host' AND {LATEST}", 6, 35, 6, [{"color": RED, "value": None}, {"color": ORANGE, "value": 50}, {"color": GREEN, "value": 100}], "decgbytes", 0, 466,
+       "미니PC 디스크(466GB)의 남은 공간. 2026-12-31 에 99% 까지 찼다가 원문 재압축으로 내려왔다.", 0),
+ stat(42, "수집기 메모리 합", f"SELECT ts AS time, sum(container_mem_mb) AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 24 HOUR GROUP BY ts ORDER BY ts", 12, 35, 4, fixed(TEAL), "decmbytes", 0,
+      "수집기 컨테이너 네 개가 쓰는 메모리의 합. 아래 선은 최근 24시간.", spark="24h", h=6),
+ stat(43, "저장된 원문", f"SELECT raw_dir_gb AS v FROM {OPS} WHERE stream = 'host' AND {LATEST}", 16, 35, 4, fixed(YELLOW), "decgbytes", 1, "거래소에서 받은 그대로 압축해 둔 파일(유일한 원본)의 크기.", h=6),
+ stat(44, "어제분 Parquet 변환", f"SELECT sum(seconds) AS v FROM {CMP} WHERE day = (SELECT max(day) FROM {CMP})", 20, 35, 4, fixed(PURPLE), "s", 0,
+      "하루치 원문을 열 형식(Parquet)으로 바꾸고 행 수를 원본 표와 맞춰 보는 데 걸린 시간, 네 흐름 합.", h=6),
+ series(45, "ClickHouse 메모리 (최근 7일)", f"SELECT ts AS time, ch_mem_mb AS v FROM {OPS} WHERE stream = 'host' AND ts >= now() - INTERVAL 7 DAY ORDER BY ts", 0, 41, 12, "decmbytes",
+        "점선: 주황 2.0GB, 빨강 2.4GiB(서버 한도). 매시 05분의 집계 작업 때 오른다.", 1, 0, 3072, overrides=[paint("v", SKY, "ClickHouse")], time_from="7d", h=7,
+        steps=[{"color": "transparent", "value": None}, {"color": ORANGE, "value": 2000}, {"color": RED, "value": 2458}]),
+ series(46, "하루 수집량", f"SELECT toDateTime(day_utc) AS time, stream AS s, rows AS v FROM {ING} WHERE {SINCE} ORDER BY time", 12, 41, 12, "short",
+        "날짜별로 받은 메시지 수를 흐름별로 쌓은 것.", 1, 0, kind="bars", by="s", overrides=stream_overrides(), h=7),
+
+ row(104, "⑤ 날짜별 기록", 48),
+ {"id": 50, "type": "table", "title": f"날짜별 요약 (최근 {DAYS}일)", "datasource": DS, "gridPos": {"h": 11, "w": 24, "x": 0, "y": 49}, "options": {"showHeader": True, "cellHeight": "sm"},
   "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("day", "날짜 (UTC)", width=115, extra=[{"id": "custom.align", "value": "left"}]),
       col("up_pct", "Upbit 일치율", "percent", 3, extra=[BG, PCT_T]), col("up_cells", "Upbit 비교 칸", "locale", 0), col("up_bad", "Upbit 99% 미만", "locale", 0, extra=[BG, BAD_T]),
       col("bn_pct", "Binance 일치율", "percent", 3, extra=[BG, PCT_T]), col("bn_cells", "Binance 비교 칸", "locale", 0), col("bn_bad", "Binance 99% 미만", "locale", 0, extra=[BG, BAD_T]),
@@ -85,7 +137,7 @@ panels = [
                  f"LEFT JOIN (SELECT toDate(gap_from) AS fd, sum(rows_new) AS filled FROM {BF} WHERE status = 'ok' GROUP BY fd) f ON u.day_utc = f.fd "
                  f"WHERE u.day_utc >= today() - {DAYS} ORDER BY u.day_utc DESC")},
 ]
-dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-data-quality", "title": "수집 품질 · 유실과 대조", "tags": ["mp2", "data-quality"], "schemaVersion": 39, "version": 1,
+dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-data-quality", "title": "수집 품질 · 성능", "tags": ["mp2", "data-quality"], "schemaVersion": 39, "version": 1,
         "timezone": "utc", "time": {"from": f"now-{DAYS}d", "to": "now"}, "refresh": "1m", "templating": {"list": []}, "panels": panels}
 open("grafana/provisioning/dashboards/json/data-quality.json", "w").write(json.dumps(dash, ensure_ascii=False, indent=2) + "\n")
 print(len(panels), "panels")
