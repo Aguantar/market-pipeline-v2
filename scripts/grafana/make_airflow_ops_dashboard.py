@@ -1,10 +1,11 @@
 """작업 운영 화면(grafana/provisioning/dashboards/json/airflow-ops.json)을 만든다. 저장소 루트에서 실행.
 Airflow DAG 13개가 제때 끝나는지(최근 7일), 지금까지 무엇이 실패했는지(2026-11-24 부터), 얼마나 걸리는지.
-읽는 표: ops_airflow_dag_runs · ops_airflow_task_runs (DAG ops_airflow_runs 가 10분마다 Airflow 의 기록을 옮긴다, docs/12 §26).
+읽는 표: pipeline_incidents(10분 점검이 남긴 알림) · ops_airflow_dag_runs · ops_airflow_task_runs (DAG ops_airflow_runs 가 10분마다 Airflow 의 기록을 옮긴다, docs/12 §26).
 Airflow 자체 화면은 실행 버튼과 접속 정보가 있어 열지 않고, 이 화면이 공개용 창구다."""
 import json
 DS = {"type": "grafana-clickhouse-datasource", "uid": "mp2-clickhouse"}
 DR, TR = "mp2.ops_airflow_dag_runs FINAL", "mp2.ops_airflow_task_runs FINAL"
+INC = "mp2.pipeline_incidents FINAL"
 GREEN, ORANGE, RED, NEUTRAL = "#37A34A", "#FF9830", "#E02F44", "#D5D6DE"
 BLUE, PURPLE, TEAL, PINK, YELLOW, SKY = "#3D8BFF", "#B877D9", "#19C8B9", "#FF6EB4", "#F2CC0C", "#6ED0E0"
 # (DAG, 화면에 보일 이름, 색). 위에서부터 자주 도는 순서.
@@ -103,6 +104,29 @@ panels = [
        {"0": {"text": "모두 성공", "color": GREEN, "index": 0}, "1": {"text": "실패 1 ~ 2", "color": ORANGE, "index": 1}, "2": {"text": "실패 1 ~ 2", "color": ORANGE, "index": 2}, "3": {"text": "실패 3 이상", "color": RED, "index": 3}}),
  series(40, "하루 한 번 도는 작업의 소요 시간", f"SELECT start_date AS time, {LABEL} AS s, duration_sec AS v FROM {DR} WHERE dag_id IN ('export_columnar', 'reconcile_binance', 'reconcile_upbit', 'backfill_upbit_gaps', 'backup_daily', 'recompress_raw') AND state = 'success' AND run_type = 'scheduled' ORDER BY start_date",
         13, 14, 11, 8, "s", "예약 실행 중 성공한 것의 소요 시간. Parquet 변환이 가장 길고 그날 수집량을 따라간다.", {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "always", "pointSize": 5, "spanNulls": True}),
+
+ row(102, "③ 무엇이 알림을 울렸나  ·  10분 점검이 남긴 기록 (같은 대상은 한 시간에 한 줄, 작업 알림은 실행 하나에 한 줄)", 48),
+ stat(50, "위험 알림 · 7일", f"SELECT countIf(severity = 'critical') AS v FROM {INC} WHERE detected_at >= now() - INTERVAL 7 DAY", 0, 49, [{"color": NEUTRAL, "value": None}, {"color": RED, "value": 1}], "suffix:건", 0,
+      "최근 7일의 위험(critical) 등급 알림. 이 등급만 Slack 으로 나간다."),
+ stat(51, "주의 알림 · 7일", f"SELECT countIf(severity = 'warning') AS v FROM {INC} WHERE detected_at >= now() - INTERVAL 7 DAY", 4, 49, [{"color": NEUTRAL, "value": None}, {"color": ORANGE, "value": 1}], "suffix:건", 0,
+      "최근 7일의 주의(warning) 등급 알림. 기록만 남긴다."),
+ stat(52, "마지막 위험 알림 뒤", f"SELECT dateDiff('hour', maxIf(detected_at, severity = 'critical'), now()) / 24 AS v FROM {INC}", 8, 49, [{"color": RED, "value": None}, {"color": ORANGE, "value": 1}, {"color": TEAL, "value": 3}], "suffix:일", 1,
+      "위험 등급 알림이 마지막으로 난 뒤 지난 날 수."),
+ stat(53, "작업 소요·지연 알림", f"SELECT countIf(component LIKE 'airflow/%') AS v FROM {INC}", 12, 49, fixed(PURPLE), "suffix:건", 0,
+      "작업이 평소보다 오래 돌거나 제때 시작하지 않아 난 알림(2027-01-02 부터 검사). 한도 = 그 작업의 지난 30일 최대 소요 × 1.5, 최소 10분."),
+ stat(54, "알림이 있던 날", f"SELECT uniqExact(toDate(detected_at)) AS v FROM {INC} WHERE severity IN ('critical', 'warning')", 16, 49, fixed("#FF780A"), "suffix:일", 0, "주의 이상 알림이 하나라도 있던 날 수(2026-11-24 부터)."),
+ stat(55, "전체 알림", f"SELECT count() AS v FROM {INC} WHERE severity IN ('critical', 'warning')", 20, 49, fixed(BLUE), "suffix:건", 0, "2026-11-24 부터의 주의 · 위험 알림."),
+ {"id": 56, "type": "timeseries", "title": "날짜별 알림 (무엇 때문에)", "datasource": DS, "gridPos": {"h": 11, "w": 10, "x": 0, "y": 53},
+  "description": "12-25 ~ 31 의 높은 막대는 디스크 여유가 50GB 아래로 내려간 기간(12-31 에 원문을 다시 압축해 해소).",
+  "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc"}},
+  "fieldConfig": {"defaults": {"custom": {"drawStyle": "bars", "fillOpacity": 90, "lineWidth": 0, "stacking": {"mode": "normal"}}, "unit": "short", "decimals": 0, "min": 0, "displayName": "${__field.labels.s}"},
+                  "overrides": [paint("디스크 여유", YELLOW), paint("재접속 · 공백", BLUE), paint("적재 0건", RED), paint("작업 소요 · 지연", PURPLE), paint("그 밖", "#A0A4B8")]},
+  "targets": tgt(f"SELECT toStartOfDay(detected_at) AS time, multiIf(component = 'disk', '디스크 여유', component LIKE 'airflow/%', '작업 소요 · 지연', detail LIKE '%적재 0건%', '적재 0건', detail LIKE '%재연결%', '재접속 · 공백', '그 밖') AS s, count() AS v "
+                 f"FROM {INC} WHERE severity IN ('critical', 'warning') GROUP BY time, s ORDER BY time", ts=True)},
+ {"id": 57, "type": "table", "title": "최근 알림 30건 (시각은 UTC)", "datasource": DS, "gridPos": {"h": 11, "w": 14, "x": 10, "y": 53}, "options": {"showHeader": True, "cellHeight": "sm"},
+  "fieldConfig": {"defaults": {"custom": {"align": "left"}}, "overrides": [col("t", "시각", width=104), col("sev", "등급", width=58, extra=[TXT, {"id": "mappings", "value": [{"type": "value", "options": {
+      "critical": {"text": "위험", "color": RED, "index": 0}, "warning": {"text": "주의", "color": ORANGE, "index": 1}, "info": {"text": "기록", "color": SKY, "index": 2}}}]}]), col("component", "대상", width=150), col("detail", "내용")]},
+  "targets": tgt(f"SELECT formatDateTime(detected_at, '%m-%d %H:%i') AS t, severity AS sev, component, detail FROM {INC} ORDER BY detected_at DESC LIMIT 30")},
 ]
 LINKS = [{"type": "link", "title": "수집 품질 · 성능", "url": "/d/mp2-data-quality", "icon": "dashboard"}, {"type": "link", "title": "체결 비용", "url": "/d/mp2-exec-cost", "icon": "dashboard"}]
 dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-airflow-ops", "title": "작업 운영 (Airflow)", "tags": ["mp2", "airflow"], "schemaVersion": 39, "version": 1, "links": LINKS,

@@ -2437,6 +2437,653 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "③ 무엇이 알림을 울렸나  ·  10분 점검이 남긴 기록 (같은 대상은 한 시간에 한 줄, 작업 알림은 실행 하나에 한 줄)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "panels": []
+    },
+    {
+      "id": 50,
+      "type": "stat",
+      "title": "위험 알림 · 7일",
+      "description": "최근 7일의 위험(critical) 등급 알림. 이 등급만 Slack 으로 나간다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#D5D6DE",
+                "value": null
+              },
+              {
+                "color": "#E02F44",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(severity = 'critical') AS v FROM mp2.pipeline_incidents FINAL WHERE detected_at >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "type": "stat",
+      "title": "주의 알림 · 7일",
+      "description": "최근 7일의 주의(warning) 등급 알림. 기록만 남긴다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#D5D6DE",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(severity = 'warning') AS v FROM mp2.pipeline_incidents FINAL WHERE detected_at >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "type": "stat",
+      "title": "마지막 위험 알림 뒤",
+      "description": "위험 등급 알림이 마지막으로 난 뒤 지난 날 수.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E02F44",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 1
+              },
+              {
+                "color": "#19C8B9",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "suffix:일",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT dateDiff('hour', maxIf(detected_at, severity = 'critical'), now()) / 24 AS v FROM mp2.pipeline_incidents FINAL",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "type": "stat",
+      "title": "작업 소요·지연 알림",
+      "description": "작업이 평소보다 오래 돌거나 제때 시작하지 않아 난 알림(2027-01-02 부터 검사). 한도 = 그 작업의 지난 30일 최대 소요 × 1.5, 최소 10분.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#B877D9",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(component LIKE 'airflow/%') AS v FROM mp2.pipeline_incidents FINAL",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "type": "stat",
+      "title": "알림이 있던 날",
+      "description": "주의 이상 알림이 하나라도 있던 날 수(2026-11-24 부터).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF780A",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:일",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT uniqExact(toDate(detected_at)) AS v FROM mp2.pipeline_incidents FINAL WHERE severity IN ('critical', 'warning')",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "type": "stat",
+      "title": "전체 알림",
+      "description": "2026-11-24 부터의 주의 · 위험 알림.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 49
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3D8BFF",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT count() AS v FROM mp2.pipeline_incidents FINAL WHERE severity IN ('critical', 'warning')",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "type": "timeseries",
+      "title": "날짜별 알림 (무엇 때문에)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 10,
+        "x": 0,
+        "y": 53
+      },
+      "description": "12-25 ~ 31 의 높은 막대는 디스크 여유가 50GB 아래로 내려간 기간(12-31 에 원문을 다시 압축해 해소).",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "디스크 여유"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2CC0C",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "재접속 · 공백"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#3D8BFF",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "적재 0건"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#E02F44",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "작업 소요 · 지연"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "그 밖"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#A0A4B8",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toStartOfDay(detected_at) AS time, multiIf(component = 'disk', '디스크 여유', component LIKE 'airflow/%', '작업 소요 · 지연', detail LIKE '%적재 0건%', '적재 0건', detail LIKE '%재연결%', '재접속 · 공백', '그 밖') AS s, count() AS v FROM mp2.pipeline_incidents FINAL WHERE severity IN ('critical', 'warning') GROUP BY time, s ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "type": "table",
+      "title": "최근 알림 30건 (시각은 UTC)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 14,
+        "x": 10,
+        "y": 53
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시각"
+              },
+              {
+                "id": "custom.width",
+                "value": 104
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sev"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "등급"
+              },
+              {
+                "id": "custom.width",
+                "value": 58
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "text": "위험",
+                        "color": "#E02F44",
+                        "index": 0
+                      },
+                      "warning": {
+                        "text": "주의",
+                        "color": "#FF9830",
+                        "index": 1
+                      },
+                      "info": {
+                        "text": "기록",
+                        "color": "#6ED0E0",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "component"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "대상"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "detail"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "내용"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT formatDateTime(detected_at, '%m-%d %H:%i') AS t, severity AS sev, component, detail FROM mp2.pipeline_incidents FINAL ORDER BY detected_at DESC LIMIT 30",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }

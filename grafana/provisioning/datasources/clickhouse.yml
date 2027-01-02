@@ -11,7 +11,7 @@ datasources:
       port: 9000
       protocol: native
       defaultDatabase: mp2
-      # grafana_ro: 화면이 읽는 표 15개만 SELECT. 쿼리당 메모리 150MB(계정 합계 300MB) · 15초 · 2스레드, 쿼리에서 못 올림(clickhouse/ddl/009_grafana_ro.sql).
+      # grafana_ro: 화면이 읽는 표 16개만 SELECT. 쿼리당 메모리 150MB(계정 합계 300MB) · 15초 · 2스레드, 쿼리에서 못 올림(clickhouse/ddl/009_grafana_ro.sql).
       # readonly=1 은 주지 않는다 - 플러그인이 세션 설정을 걸어 500 이 난다(v1 에서 확인). 쓰기 차단은 GRANT 로 한다.
       username: grafana_ro
     secureJsonData:
