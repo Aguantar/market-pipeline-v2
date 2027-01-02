@@ -1,0 +1,886 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "id": null,
+  "uid": "mp2-data-quality",
+  "title": "수집 품질 · 유실과 대조",
+  "tags": [
+    "mp2",
+    "data-quality"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "utc",
+  "time": {
+    "from": "now-40d",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**수집 품질** = 모은 체결이 거래소가 공식으로 발표하는 값과 얼마나 같은가, 얼마나 끊겼고 얼마나 다시 메웠는가  ·  하루에 한 번 갱신(전날 분)\n\n**일치율** = 우리가 모은 체결량 ÷ 거래소 1시간 봉의 체결량 (Upbit 은 거래량, Binance 는 체결 건수). (종목, 시간) 한 칸씩 비교한다.  ·  체결은 끊긴 구간을 거래소 API 로 다시 받아 메운다. **호가는 다시 받을 방법이 없어 끊긴 시간이 그대로 남는다.**"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Upbit 체결 일치율",
+      "description": "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT argMax(weighted_pct, day_utc) AS v FROM mp2.dq_upbit_reconcile_daily",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Binance 체결 일치율",
+      "description": "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT argMax(weighted_pct, day_utc) AS v FROM mp2.dq_binance_reconcile_daily",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "99% 미만 칸 · 7일",
+      "description": "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸 수. 두 거래소 합.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "locale",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT (SELECT sum(cells_below_99) FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 7) + (SELECT sum(cells_below_99) FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 7) AS v",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "되살릴 수 없는 칸",
+      "description": "거래소가 더는 과거 체결을 주지 않아(상장 폐지, 조회 기한 초과) 메울 수 없다고 판정한 칸. 2026-11-24 부터 누적.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "locale",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT (SELECT sum(cells_unrecoverable) FROM mp2.dq_upbit_reconcile_daily) + (SELECT sum(cells_unrecoverable) FROM mp2.dq_binance_reconcile_daily) AS v",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "다시 받아 메운 체결",
+      "description": "끊긴 구간·부족한 칸을 거래소 API 로 다시 받아 새로 넣은 체결 건수. 이미 있던 건은 세지 않는다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:만 건",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT sum(rows_new) / 1e4 AS v FROM mp2.backfill_runs WHERE status = 'ok'",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "집계 후 경과",
+      "description": "Upbit 대조가 마지막으로 돈 뒤 지난 시간. 매일 06:35 UTC 에 돈다. 26시간까지 초록.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 3
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 93600
+              },
+              {
+                "color": "red",
+                "value": 180000
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT dateDiff('second', max(reconciled_at), now()) AS v FROM mp2.dq_upbit_reconcile_daily",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "날짜별 체결 일치율",
+      "description": "100 에 가까울수록 좋다. 세로축은 99% 부터.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 4
+          },
+          "unit": "percent",
+          "decimals": 3,
+          "min": 99
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, weighted_pct AS upbit FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 40) u FULL JOIN (SELECT toDateTime(day_utc) AS time, weighted_pct AS binance FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 40) b USING (time) ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "날짜별 99% 미만 칸 수",
+      "description": "0 이 정상.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, cells_below_99 AS upbit FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 40) u FULL JOIN (SELECT toDateTime(day_utc) AS time, cells_below_99 AS binance FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 40) b USING (time) ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "날짜별 끊긴 시간 (초)",
+      "description": "수집기가 스스로 적은 끊김(재접속, 배포, 무응답)의 하루 합. 체결은 다시 받아 메우고 호가는 남는다. 세로축은 로그 눈금이다 - 12-22~23 은 장비를 옮기느라 약 14.6시간 꺼져 있었다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          },
+          "unit": "s",
+          "decimals": 0,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toDateTime(day_utc) AS time, concat(source, '/', stream) AS s, sum(gap_sec_total) AS v FROM mp2.dq_collector_gaps_daily WHERE day_utc >= today() - 40 GROUP BY time, s ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "날짜별 수신 지연 (상위 5%)",
+      "description": "거래소가 찍은 시각과 우리가 받은 시각의 차이. 하루 중 느린 쪽 5% 지점.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 4
+          },
+          "unit": "ms",
+          "decimals": 0,
+          "min": 0,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toDateTime(day_utc) AS time, stream AS s, lag_p95_ms AS v FROM mp2.dq_ingest_daily WHERE day_utc >= today() - 40 ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "날짜별 요약 (최근 40일)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "day"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "날짜 (UTC)"
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "up_pct"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 일치율"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "up_cells"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 비교 칸"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "up_bad"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 99% 미만"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bn_pct"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance 일치율"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bn_cells"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance 비교 칸"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bn_bad"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance 99% 미만"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "gaps"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "끊긴 횟수"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tr_gap"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "체결 끊긴 시간"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ob_gap"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "호가 끊긴 시간"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "filled"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "메운 체결"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toString(u.day_utc) AS day, u.weighted_pct AS up_pct, u.cells AS up_cells, u.cells_below_99 AS up_bad, b.weighted_pct AS bn_pct, b.cells AS bn_cells, b.cells_below_99 AS bn_bad, g.gaps AS gaps, g.tr_gap AS tr_gap, g.ob_gap AS ob_gap, f.filled AS filled FROM mp2.dq_upbit_reconcile_daily u LEFT JOIN mp2.dq_binance_reconcile_daily b ON u.day_utc = b.day_utc LEFT JOIN (SELECT day_utc AS gd, sum(gaps) AS gaps, sumIf(gap_sec_total, stream = 'trades') AS tr_gap, sumIf(gap_sec_total, stream IN ('orderbook', 'depth')) AS ob_gap FROM mp2.dq_collector_gaps_daily GROUP BY gd) g ON u.day_utc = g.gd LEFT JOIN (SELECT toDate(gap_from) AS fd, sum(rows_new) AS filled FROM mp2.backfill_runs WHERE status = 'ok' GROUP BY fd) f ON u.day_utc = f.fd WHERE u.day_utc >= today() - 40 ORDER BY u.day_utc DESC",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
