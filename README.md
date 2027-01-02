@@ -8,7 +8,7 @@ Upbit·Binance 시세를 웹소켓으로 받아 **불변 파일(JSONL.gz)** 과 
 - 전·후 비교: `docs/02-v1-v2-comparison.md` (v1 열 채움, v2 열은 7일 관찰 뒤 2026-12-02; §7 관찰 중 발견 11건·수정 11건)
 - 변경 연습: `docs/03-schema-version-exercise.md` (거래소 형식이 바뀌면 어디를 어떤 순서로)
 - 시간순 기록: `docs/worklog.md`
-- 실시간 화면(로그인 없이 보기 전용): [체결 비용](https://grafana.calmee.store/d/mp2-exec-cost) · [수집 품질](https://grafana.calmee.store/d/mp2-data-quality) — 공개 방식과 잠금은 `docs/12-liquidity-cost-draft.md` §25 에 적었습니다.
+- 실시간 화면(로그인 없이 보기 전용): [체결 비용](https://grafana.calmee.store/d/mp2-exec-cost) · [수집 품질 · 성능](https://grafana.calmee.store/d/mp2-data-quality) · [작업 운영 (Airflow)](https://grafana.calmee.store/d/mp2-airflow-ops) — 공개 방식과 잠금은 `docs/12-liquidity-cost-draft.md` §25 에 적었습니다.
 
 ## 구조
 
@@ -54,6 +54,32 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 
 v2 파이프라인 컨테이너 8개 약 2.2GB(11-24 측정; v1 은 23개 약 10GB), 호스트 전체 약 4GB 입니다. 자원 수치는 `docs/02` 에 있습니다.
 
+## 작업 운영 (Airflow)
+
+수집 뒤의 일(집계, 거래소 값과 대조, 빠진 구간 다시 받기, Parquet 변환, 바깥 백업)은 Airflow DAG 13개가 맡습니다. 실행 기록은 10분마다 ClickHouse 로 옮겨 [작업 운영 화면](https://grafana.calmee.store/d/mp2-airflow-ops)에서 로그인 없이 볼 수 있습니다. Airflow 자체 화면은 실행 버튼과 접속 정보가 있어 공개하지 않았습니다(보기 전용 계정은 따로 있습니다).
+
+![작업 운영 화면](docs/img/grafana-airflow-ops.png)
+
+| DAG 목록 | DAG 하나의 모습 (Binance 대조 → 부족한 칸 다시 받기 → 다시 대조) |
+|---|---|
+| ![Airflow DAG 목록](docs/img/airflow-dags.png) | ![reconcile_binance](docs/img/airflow-reconcile-binance.png) |
+
+2026-11-24 가동부터 2027-01-02 까지 6,872회 실행 중 100건이 실패로 끝났습니다(성공률 98.5%). 그중 90건이 가동 첫 9일에 났고, 마지막 실패는 12-23 입니다. 실패한 태스크의 로그를 모두 읽어 원인을 나눴습니다.
+
+| 작업 | 건 | 기간 | 원인 | 조치 |
+|---|---:|---|---|---|
+| 매시 집계 (dbt) | 58 | 11-24 ~ 27 | 매시마다 전 모델·전 테스트를 돌려 ClickHouse 메모리 한도(2.4GiB) 초과 | 매시 실행 대상을 골라 돌리게 수정 |
+| 매시 집계 (dbt) | 6 | 12-03 · 05 · 07 | 호가 1분 집계가 메모리 한도 초과 | 일 단위로 통째 다시 쓰는 방식이라 빈 구간 없음을 확인, 이후 재발 없음 |
+| Binance 대조 | 8 | 11-25 ~ 12-02 | 대조 테스트가 실제 유실(15 ~ 31칸)을 잡음 | 부족한 칸을 REST 로 다시 받는 단계 추가 |
+| Upbit 대조 | 6 | 11-25 ~ 12-01 | 같은 이유(84칸 등) | 공백 다시 받기 DAG 추가 |
+| 10분 점검 | 7 | 11-24 | 알림 함수에 넘기는 키 이름 오류(이 1시간 동안 위험 알림 미발송) | 당일 수정, 알림 통로 점검 DAG 추가 |
+| Parquet 변환 | 6 | 11-25 ~ 27 | 자정 경계 행 때문에 변환 뒤 검증이 거부 | 날짜 경계 처리 수정 뒤 다시 실행 |
+| 하루 마감 집계 | 4 | 11-28 ~ 12-01 | 7일치를 통째 다시 계산해 메모리 초과 | 하루치만 계산하게 수정 |
+| 바깥 백업 | 3 | 11-24, 12-21 · 22 | 바깥 저장소 여유 부족을 사전 점검이 잡음 | 재압축, 보관 기간 조정 |
+| 두 대조 | 2 | 12-23 | 장비를 옮긴 날(약 14.6시간 정지) 분량 | 재기동 뒤 정상 |
+
+성격별로는 메모리 한도가 약 70건, 검증이 실제 문제를 잡아 멈춘 것이 약 25건, 코드 실수가 9건입니다. 같은 실패가 여러 날 이어진 것(매시 집계 3일, 대조 7 ~ 8일)은 알림이 나가지 않았거나 하루 한 번 점검에서야 발견했기 때문이었고, 그 뒤 알림 통로 점검과 10분 점검을 넣었습니다. 자세한 내용은 `docs/12-liquidity-cost-draft.md` §24 · §26 에 있습니다.
+
 ## 디렉터리
 
 ```
@@ -66,7 +92,7 @@ dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status,
 airflow/dags/    위 DAG 13 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
-grafana/         체결 비용 화면 + 수집 품질 화면(대시보드 2개 + ClickHouse 데이터소스, 127.0.0.1:3000, 바깥은 grafana.calmee.store 보기 전용, docs/12 §13 · §24 · §25)
+grafana/         체결 비용 화면 + 수집 품질 화면(대시보드 3개 + ClickHouse 데이터소스, 127.0.0.1:3000, 바깥은 grafana.calmee.store 보기 전용, docs/12 §13 · §24 · §25)
 scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
 tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치) · backfill(매핑·조각·페이지)
 ```

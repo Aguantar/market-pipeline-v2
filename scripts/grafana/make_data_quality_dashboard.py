@@ -1,6 +1,6 @@
 """수집 품질·성능 화면(grafana/provisioning/dashboards/json/data-quality.json)을 만든다. 저장소 루트에서 실행.
 같이 일하는 데이터 엔지니어가 물을 순서로 다섯 구역: ① 지금 들어오고 있나(신선도·처리량·지연) ② 빠진 게 없나(거래소 값과 대조)
-③ 얼마나 끊기나(가동률·끊긴 시간) ④ 자원은 버티나(메모리·디스크·변환 시간) ⑤ 날짜별 표. 01-02 에 ① 다음에 "작업은 제때 끝나나(Airflow)" 구역을 넣어 여섯 구역이 됐다.
+③ 얼마나 끊기나(가동률·끊긴 시간) ④ 자원은 버티나(메모리·디스크·변환 시간) ⑤ 날짜별 표. 01-02 에 ① 다음에 "작업은 제때 끝나나(Airflow)" 구역을 넣어 여섯 구역이 됐다(요약 한 줄. 자세한 것은 make_airflow_ops_dashboard.py 의 작업 운영 화면).
 읽는 표는 이미 쌓이는 것뿐이다: ops_metrics_5m(5분), dq_*_reconcile_daily, dq_collector_gaps_daily, dq_ingest_daily, backfill_runs, compaction_runs.
 중복률은 날짜별로 쌓는 표가 없어 넣지 않았다. 색: 상태를 뜻하는 칸은 초록·주황·빨강, 흐름 넷은 고정색(주황·파랑·노랑·보라), 나머지 숫자는 칸마다 다른 색."""
 import json
@@ -55,17 +55,9 @@ def series(i, title, sql, x, y, w, unit, desc="", dec=None, lo=None, hi=None, ki
     if time_from: p["timeFrom"] = time_from; p["hideTimeOverride"] = True
     return p
 BG = {"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}}
-TXT = {"id": "custom.cellOptions", "value": {"type": "color-text"}}
 PCT_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": PCT}}
 BAD_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": ORANGE, "value": 1}]}}
-# Airflow DAG: (이름, 화면에 보일 이름). 위에서부터 자주 도는 순서.
-DAGS = [("health_check", "10분 점검"), ("ops_airflow_runs", "실행 기록 옮기기"), ("dbt_hourly", "매시 집계 (dbt)"), ("dbt_daily_finalize", "하루 마감 집계 (dbt)"), ("reconcile_binance", "Binance 대조 · 다시 받기"),
-        ("backfill_upbit_gaps", "Upbit 공백 다시 받기"), ("reconcile_upbit", "Upbit 대조"), ("export_columnar", "Parquet 변환"), ("backup_daily", "바깥 백업"), ("backup_marts", "비용 표 백업"),
-        ("recompress_raw", "원문 재압축"), ("market_listing", "종목 목록 갱신"), ("alert_canary", "알림 통로 점검")]
-DAG_LABEL = "multiIf(" + ", ".join(f"dag_id = '{d}', '{n}'" for d, n in DAGS) + ", dag_id)"
 W7 = "start_date >= now() - INTERVAL 7 DAY"
-STATE_MAP = {"id": "mappings", "value": [{"type": "value", "options": {"success": {"text": "성공", "color": GREEN, "index": 0}, "failed": {"text": "실패", "color": RED, "index": 1},
-                                                                   "running": {"text": "실행 중", "color": "#3D8BFF", "index": 2}, "queued": {"text": "대기", "color": ORANGE, "index": 3}}}]}
 panels = [
  {"id": 1, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
   "**수집 품질 · 성능** · Upbit·Binance 의 체결과 호가 네 흐름을 받는 파이프라인이 **지금 들어오고 있는지, 작업이 제때 끝나는지, 빠진 게 없는지, 얼마나 끊기는지, 자원이 버티는지**를 위에서 아래로 보여 준다. "
@@ -88,7 +80,7 @@ panels = [
         "거래소 시각과 수신 시각의 차이. 중앙값과 느린 쪽 5%. 세로축은 로그 눈금(순간적으로 몇 초까지 튀는 때가 있어서). Binance 는 거래소 시계와 우리 시계가 어긋나 값이 0 근처나 음수로 나와 뺐다.", 0, None,
         overrides=[paint("t50", "#FF780A", "Upbit 체결 · 중앙값"), paint("t95", PINK, "Upbit 체결 · 느린 5%"), paint("o95", "#3D8BFF", "Upbit 호가 · 느린 5%")], time_from="24h", log=True),
 
- row(105, "② 작업은 제때 끝나나  ·  Airflow DAG 13개의 실행 기록", 16),
+ row(105, "② 작업은 제때 끝나나  ·  Airflow DAG 13개 요약 (실행 띠 · 작업별 표 · 실패 이력은 '작업 운영' 화면)", 16),
  stat(60, "작업 성공률 · 7일", f"SELECT 100 * countIf(state = 'success') / countIf(state IN ('success', 'failed')) AS v FROM {DR} WHERE {W7}", 0, 17, 4,
       [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}], "percent", 2, "최근 7일에 끝난 DAG 실행 중 성공한 비율. 예약 실행과 손으로 돌린 것을 모두 센다.", mode="background_solid"),
  stat(61, "실패한 실행 · 7일", f"SELECT countIf(state = 'failed') AS v FROM {DR} WHERE {W7}", 4, 17, 4, [{"color": NEUTRAL, "value": None}, {"color": RED, "value": 1}], "suffix:건", 0,
@@ -100,26 +92,6 @@ panels = [
       "매시 05분에 도는 dbt 집계(분 단위 표와 비용 표)의 가장 최근 소요 시간. 아래 선은 최근 7일.", spark="7d"),
  stat(65, "기록 옮긴 지", f"SELECT dateDiff('second', max(synced_at), now()) AS v FROM {DR}", 20, 17, 4, [{"color": SKY, "value": None}, {"color": ORANGE, "value": 1500}, {"color": RED, "value": 3600}], "s", 0,
       "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다. 25분부터 주황, 1시간부터 빨강."),
- {"id": 66, "type": "status-history", "title": "최근 48시간 작업 실행 (한 칸 = 1시간)", "datasource": DS, "gridPos": {"h": 10, "w": 24, "x": 0, "y": 21}, "timeFrom": "48h", "hideTimeOverride": True,
-  "description": "초록: 그 시간에 시작한 실행이 모두 성공 · 빨강: 실패가 하나라도 있음 · 파랑: 아직 실행 중 · 빈 칸: 그 시간에 시작한 실행 없음(하루 한 번 도는 작업).",
-  "options": {"showValue": "never", "rowHeight": 0.82, "colWidth": 0.9, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True}, "tooltip": {"mode": "single"}},
-  "fieldConfig": {"defaults": {"custom": {"fillOpacity": 90, "lineWidth": 1}, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": RED, "value": None}]},
-                               "mappings": [{"type": "value", "options": {"2": {"text": "성공", "color": GREEN, "index": 0}, "0": {"text": "실패", "color": RED, "index": 1}, "1": {"text": "실행 중", "color": "#3D8BFF", "index": 2}}}]},
-                  "overrides": [col(f"d{k}", n) for k, (_, n) in enumerate(DAGS)]},
-  "targets": tgt("SELECT toStartOfHour(start_date) AS time, " + ", ".join(
-                 f"if(countIf(dag_id = '{d}') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = '{d}')) AS d{k}" for k, (d, _) in enumerate(DAGS))
-                 + f" FROM {DR} WHERE start_date >= now() - INTERVAL 48 HOUR GROUP BY time ORDER BY time", ts=True)},
- {"id": 67, "type": "table", "title": "작업별 상태 (최근 7일)", "datasource": DS, "gridPos": {"h": 15, "w": 15, "x": 0, "y": 31}, "options": {"showHeader": True, "cellHeight": "sm"},
-  "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("job", "작업", width=165, extra=[{"id": "custom.align", "value": "left"}]), col("dag", "DAG", width=145, extra=[{"id": "custom.align", "value": "left"}]),
-      col("last_start", "마지막 실행 (UTC)", width=142), col("last_state", "결과", width=64, extra=[TXT, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=72),
-      col("runs", "실행", "locale", 0, width=62), col("ok_pct", "성공률", "percent", 1, width=76, extra=[TXT, {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}]}}]),
-      col("avg_sec", "평균 소요", "s", 0, width=92), col("max_sec", "최대 소요", "s", 0, width=92)]},
-  "targets": tgt(f"SELECT {DAG_LABEL} AS job, dag_id AS dag, formatDateTime(max(start_date), '%m-%d %H:%i') AS last_start, argMax(state, start_date) AS last_state, argMax(duration_sec, start_date) AS last_sec, count() AS runs, "
-                 f"100 * countIf(state = 'success') / greatest(countIf(state IN ('success', 'failed')), 1) AS ok_pct, avgIf(duration_sec, state = 'success') AS avg_sec, maxIf(duration_sec, state = 'success') AS max_sec "
-                 f"FROM {DR} WHERE {W7} GROUP BY dag_id ORDER BY runs DESC")},
- series(68, "집계 작업 소요 시간 (최근 7일)", f"SELECT start_date AS time, {DAG_LABEL} AS s, duration_sec AS v FROM {DR} WHERE dag_id IN ('dbt_hourly', 'dbt_daily_finalize') AND state = 'success' AND start_date >= now() - INTERVAL 7 DAY ORDER BY start_date",
-        15, 31, 9, "s", "dbt 집계 두 개가 한 번 도는 데 걸린 시간. 매시 집계는 하루가 찰수록 그날 분량이 늘어 조금씩 길어진다.", 0, 0, by="s",
-        overrides=[paint("매시 집계 (dbt)", PURPLE), paint("하루 마감 집계 (dbt)", "#FF780A", extra=[{"id": "custom.drawStyle", "value": "points"}, {"id": "custom.pointSize", "value": 9}])], time_from="7d", h=15),
 
  row(101, "③ 빠진 게 없나  ·  거래소 공식 값과 대조", 16),
  stat(20, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
@@ -181,11 +153,12 @@ panels = [
                  f"LEFT JOIN (SELECT toDate(gap_from) AS fd, sum(rows_new) AS filled FROM {BF} WHERE status = 'ok' GROUP BY fd) f ON u.day_utc = f.fd "
                  f"WHERE u.day_utc >= today() - {DAYS} ORDER BY u.day_utc DESC")},
 ]
-AIRFLOW_IDS = {105} | set(range(60, 69))
-for p in panels:   # Airflow 구역(y 16~45)을 끼워 넣었으므로 그 아래 구역을 30칸 내린다
-    if p["gridPos"]["y"] >= 16 and p["id"] not in AIRFLOW_IDS: p["gridPos"]["y"] += 30
+AIRFLOW_IDS = {105} | set(range(60, 66))
+for p in panels:   # Airflow 요약 줄(y 16~20)을 끼워 넣었으므로 그 아래 구역을 5칸 내린다
+    if p["gridPos"]["y"] >= 16 and p["id"] not in AIRFLOW_IDS: p["gridPos"]["y"] += 5
 panels.sort(key=lambda p: (p["gridPos"]["y"], p["gridPos"]["x"]))
 dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-data-quality", "title": "수집 품질 · 성능", "tags": ["mp2", "data-quality"], "schemaVersion": 39, "version": 1,
+        "links": [{"type": "link", "title": "작업 운영 (Airflow)", "url": "/d/mp2-airflow-ops", "icon": "dashboard"}, {"type": "link", "title": "체결 비용", "url": "/d/mp2-exec-cost", "icon": "dashboard"}],
         "timezone": "utc", "time": {"from": f"now-{DAYS}d", "to": "now"}, "refresh": "1m", "templating": {"list": []}, "panels": panels}
 open("grafana/provisioning/dashboards/json/data-quality.json", "w").write(json.dumps(dash, ensure_ascii=False, indent=2) + "\n")
 print(len(panels), "panels")
