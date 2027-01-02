@@ -107,7 +107,7 @@ panels = [
   "targets": tgt("SELECT toStartOfHour(start_date) AS time, " + ", ".join(
                  f"if(countIf(dag_id = '{d}') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = '{d}')) AS d{k}" for k, (d, _) in enumerate(DAGS))
                  + f" FROM {DR} WHERE start_date >= now() - INTERVAL 48 HOUR GROUP BY time ORDER BY time", ts=True)},
- {"id": 67, "type": "table", "title": "작업별 상태 (최근 7일)", "datasource": DS, "gridPos": {"h": 14, "w": 15, "x": 0, "y": 31}, "options": {"showHeader": True, "cellHeight": "sm"},
+ {"id": 67, "type": "table", "title": "작업별 상태 (최근 7일)", "datasource": DS, "gridPos": {"h": 15, "w": 15, "x": 0, "y": 31}, "options": {"showHeader": True, "cellHeight": "sm"},
   "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("job", "작업", width=165, extra=[{"id": "custom.align", "value": "left"}]), col("dag", "DAG", width=145, extra=[{"id": "custom.align", "value": "left"}]),
       col("last_start", "마지막 실행 (UTC)", width=142), col("last_state", "결과", width=64, extra=[BG, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=72),
       col("runs", "실행", "locale", 0, width=62), col("ok_pct", "성공률", "percent", 1, width=76, extra=[BG, {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}]}}]),
@@ -117,7 +117,7 @@ panels = [
                  f"FROM {DR} WHERE {W7} GROUP BY dag_id ORDER BY runs DESC")},
  series(68, "집계 작업 소요 시간 (최근 7일)", f"SELECT start_date AS time, {DAG_LABEL} AS s, duration_sec AS v FROM {DR} WHERE dag_id IN ('dbt_hourly', 'dbt_daily_finalize') AND state = 'success' AND start_date >= now() - INTERVAL 7 DAY ORDER BY start_date",
         15, 31, 9, "s", "dbt 집계 두 개가 한 번 도는 데 걸린 시간. 매시 집계는 하루가 찰수록 그날 분량이 늘어 조금씩 길어진다.", 0, 0, by="s",
-        overrides=[paint("매시 집계 (dbt)", PURPLE), paint("하루 마감 집계 (dbt)", "#FF780A", extra=[{"id": "custom.drawStyle", "value": "points"}, {"id": "custom.pointSize", "value": 9}])], time_from="7d", h=14),
+        overrides=[paint("매시 집계 (dbt)", PURPLE), paint("하루 마감 집계 (dbt)", "#FF780A", extra=[{"id": "custom.drawStyle", "value": "points"}, {"id": "custom.pointSize", "value": 9}])], time_from="7d", h=15),
 
  row(101, "③ 빠진 게 없나  ·  거래소 공식 값과 대조", 16),
  stat(20, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
@@ -180,8 +180,8 @@ panels = [
                  f"WHERE u.day_utc >= today() - {DAYS} ORDER BY u.day_utc DESC")},
 ]
 AIRFLOW_IDS = {105} | set(range(60, 69))
-for p in panels:   # Airflow 구역(y 16~44)을 끼워 넣었으므로 그 아래 구역을 29칸 내린다
-    if p["gridPos"]["y"] >= 16 and p["id"] not in AIRFLOW_IDS: p["gridPos"]["y"] += 29
+for p in panels:   # Airflow 구역(y 16~45)을 끼워 넣었으므로 그 아래 구역을 30칸 내린다
+    if p["gridPos"]["y"] >= 16 and p["id"] not in AIRFLOW_IDS: p["gridPos"]["y"] += 30
 panels.sort(key=lambda p: (p["gridPos"]["y"], p["gridPos"]["x"]))
 dash = {"annotations": {"list": []}, "editable": True, "id": None, "uid": "mp2-data-quality", "title": "수집 품질 · 성능", "tags": ["mp2", "data-quality"], "schemaVersion": 39, "version": 1,
         "timezone": "utc", "time": {"from": f"now-{DAYS}d", "to": "now"}, "refresh": "1m", "templating": {"list": []}, "panels": panels}
