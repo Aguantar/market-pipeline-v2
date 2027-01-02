@@ -12,6 +12,7 @@ SINCE = f"day_utc >= today() - {DAYS}"
 LATEST = f"ts = (SELECT max(ts) FROM {OPS})"
 GREEN, LIME, ORANGE, RED = "#37A34A", "#96D98D", "#FF9830", "#E02F44"
 PCT = [{"color": RED, "value": None}, {"color": ORANGE, "value": 99}, {"color": LIME, "value": 99.9}, {"color": GREEN, "value": 99.99}]
+NEUTRAL = "#D5D6DE"   # 정상일 때 조용한 숫자 색. 초록 칸은 "맞는 비율" 세 칸에만 쓴다
 def fixed(c): return [{"color": c, "value": None}]
 BLUE, PURPLE, TEAL, PINK, YELLOW, SKY = "#3D8BFF", "#B877D9", "#19C8B9", "#FF6EB4", "#F2CC0C", "#6ED0E0"
 STREAMS = {"upbit/trades": ("Upbit 체결", "#FF780A"), "upbit/orderbook": ("Upbit 호가", "#3D8BFF"), "binance/trades": ("Binance 체결", "#F2CC0C"), "binance/depth": ("Binance 호가", "#B877D9")}
@@ -36,6 +37,7 @@ def col(name, disp, unit=None, dec=None, width=None, extra=()):
     return {"matcher": {"id": "byName", "options": name}, "properties": p}
 def paint(name, c, disp=None, extra=()):
     return {"matcher": {"id": "byName", "options": name}, "properties": [{"id": "color", "value": {"fixedColor": c, "mode": "fixed"}}] + ([{"id": "displayName", "value": disp}] if disp else []) + list(extra)}
+TILE = {"upbit/trades": "#D9630A", "upbit/orderbook": "#2F6FD6", "binance/trades": "#B08D00", "binance/depth": "#8E5BB0"}   # 칸 바탕용: 흐름 색을 어둡게
 def stream_overrides(): return [paint(k, c, n) for k, (n, c) in STREAMS.items()]
 def series(i, title, sql, x, y, w, unit, desc="", dec=None, lo=None, hi=None, kind="line", by=None, overrides=(), time_from=None, h=8, steps=None, log=False):
     c = {"bars": {"drawStyle": "bars", "fillOpacity": 85, "lineWidth": 0, "stacking": {"mode": "normal"}},
@@ -53,6 +55,7 @@ def series(i, title, sql, x, y, w, unit, desc="", dec=None, lo=None, hi=None, ki
     if time_from: p["timeFrom"] = time_from; p["hideTimeOverride"] = True
     return p
 BG = {"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}}
+TXT = {"id": "custom.cellOptions", "value": {"type": "color-text"}}
 PCT_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": PCT}}
 BAD_T = {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "transparent", "value": None}, {"color": ORANGE, "value": 1}]}}
 # Airflow DAG: (이름, 화면에 보일 이름). 위에서부터 자주 도는 순서.
@@ -63,22 +66,21 @@ DAG_LABEL = "multiIf(" + ", ".join(f"dag_id = '{d}', '{n}'" for d, n in DAGS) + 
 W7 = "start_date >= now() - INTERVAL 7 DAY"
 STATE_MAP = {"id": "mappings", "value": [{"type": "value", "options": {"success": {"text": "성공", "color": GREEN, "index": 0}, "failed": {"text": "실패", "color": RED, "index": 1},
                                                                    "running": {"text": "실행 중", "color": "#3D8BFF", "index": 2}, "queued": {"text": "대기", "color": ORANGE, "index": 3}}}]}
-FRESH = [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 5000}, {"color": RED, "value": 30000}]
 panels = [
  {"id": 1, "type": "text", "title": "", "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0}, "options": {"mode": "markdown", "content":
   "**수집 품질 · 성능** · Upbit·Binance 의 체결과 호가 네 흐름을 받는 파이프라인이 **지금 들어오고 있는지, 작업이 제때 끝나는지, 빠진 게 없는지, 얼마나 끊기는지, 자원이 버티는지**를 위에서 아래로 보여 준다. "
   "① ⑤ 는 5분마다, ② 는 10분마다, ③ ④ 는 하루 한 번(전날 분) 갱신 · 시각은 UTC"}},
 
  row(100, "① 지금 들어오고 있나  ·  왼쪽 네 칸은 신선도(받은 데이터가 조회 가능해지기까지) · 처리량 · 지연", 2),
- *[stat(10 + k, n, f"SELECT freshness_ms AS v FROM {OPS} WHERE stream = '{s}' AND {LATEST}", 3 * k, 3, 3, FRESH, "ms", 0,
-        "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.", mode="background_solid", h=5)
+ *[stat(10 + k, n, f"SELECT freshness_ms AS v FROM {OPS} WHERE stream = '{s}' AND {LATEST}", 3 * k, 3, 3, [{"color": TILE[s], "value": None}, {"color": RED, "value": 5000}], "ms", 0,
+        "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 바탕은 흐름의 색(흰 글자가 읽히게 한 단계 어둡게), 5초를 넘으면 빨강.", mode="background_solid", h=5)
    for k, (s, (n, _)) in enumerate(STREAMS.items())],
  stat(15, "수집 속도", f"SELECT ts AS time, sum(rows_5m) / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 24 HOUR GROUP BY ts ORDER BY ts", 12, 3, 4, fixed(BLUE), "suffix:건/초", 0,
       "최근 5분 동안 네 흐름으로 받은 메시지 수를 초당으로. 아래 선은 최근 24시간.", spark="24h", h=5),
  stat(16, "수신 지연 · Upbit 체결", f"SELECT ts AS time, lag_p50_ms AS v FROM {OPS} WHERE stream = 'upbit/trades' AND ts >= now() - INTERVAL 24 HOUR ORDER BY ts", 16, 3, 4, fixed(PURPLE), "ms", 0,
       "거래소가 찍은 체결 시각과 우리가 받은 시각의 차이, 최근 5분의 중앙값. 아래 선은 최근 24시간.", spark="24h", h=5),
- stat(17, "최근 1시간 재접속", f"SELECT sum(gaps_1h) AS v FROM {OPS} WHERE stream != 'host' AND {LATEST}", 20, 3, 4, [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 8}, {"color": RED, "value": 20}], "suffix:회", 0,
-      "네 수집기가 최근 1시간 동안 끊겼다 다시 붙은 횟수. 거래소가 주기적으로 끊는 것이 섞여 있어 0 이 아닌 것이 보통이다. 8회부터 주황, 20회부터 빨강.", mode="background_solid", h=5),
+ stat(17, "최근 1시간 재접속", f"SELECT sum(gaps_1h) AS v FROM {OPS} WHERE stream != 'host' AND {LATEST}", 20, 3, 4, [{"color": TEAL, "value": None}, {"color": ORANGE, "value": 8}, {"color": RED, "value": 20}], "suffix:회", 0,
+      "네 수집기가 최근 1시간 동안 끊겼다 다시 붙은 횟수. 거래소가 주기적으로 끊는 것이 섞여 있어 0 이 아닌 것이 보통이다. 8회부터 주황, 20회부터 빨강.", h=5),
  series(18, "들어오는 양 (최근 24시간, 초당 건수)", f"SELECT ts AS time, stream AS s, rows_5m / 300 AS v FROM {OPS} WHERE stream != 'host' AND ts >= now() - INTERVAL 24 HOUR ORDER BY ts", 0, 8, 15, "suffix:건/초",
         "5분마다 잰 네 흐름의 수신량을 쌓아 그린 것.", 0, 0, kind="area", by="s", overrides=stream_overrides(), time_from="24h"),
  series(19, "수신 지연 (최근 24시간)", f"SELECT ts AS time, maxIf(lag_p50_ms, stream = 'upbit/trades') AS t50, maxIf(lag_p95_ms, stream = 'upbit/trades') AS t95, maxIf(lag_p95_ms, stream = 'upbit/orderbook') AS o95 "
@@ -89,15 +91,15 @@ panels = [
  row(105, "② 작업은 제때 끝나나  ·  Airflow DAG 13개의 실행 기록", 16),
  stat(60, "작업 성공률 · 7일", f"SELECT 100 * countIf(state = 'success') / countIf(state IN ('success', 'failed')) AS v FROM {DR} WHERE {W7}", 0, 17, 4,
       [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}], "percent", 2, "최근 7일에 끝난 DAG 실행 중 성공한 비율. 예약 실행과 손으로 돌린 것을 모두 센다.", mode="background_solid"),
- stat(61, "실패한 실행 · 7일", f"SELECT countIf(state = 'failed') AS v FROM {DR} WHERE {W7}", 4, 17, 4, [{"color": GREEN, "value": None}, {"color": RED, "value": 1}], "suffix:건", 0,
-      "최근 7일에 실패로 끝난 DAG 실행 수.", mode="background_solid"),
- stat(62, "재시도한 태스크 · 7일", f"SELECT countIf(tries > 1) AS v FROM {TR} WHERE {W7}", 8, 17, 4, [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 1}], "suffix:건", 0,
-      "한 번에 끝나지 않고 다시 시도한 태스크 수. 재시도로 성공하면 실행은 성공으로 남으므로 따로 센다.", mode="background_solid"),
+ stat(61, "실패한 실행 · 7일", f"SELECT countIf(state = 'failed') AS v FROM {DR} WHERE {W7}", 4, 17, 4, [{"color": NEUTRAL, "value": None}, {"color": RED, "value": 1}], "suffix:건", 0,
+      "최근 7일에 실패로 끝난 DAG 실행 수. 1건부터 빨강."),
+ stat(62, "재시도한 태스크 · 7일", f"SELECT countIf(tries > 1) AS v FROM {TR} WHERE {W7}", 8, 17, 4, [{"color": NEUTRAL, "value": None}, {"color": ORANGE, "value": 1}], "suffix:건", 0,
+      "한 번에 끝나지 않고 다시 시도한 태스크 수. 재시도로 성공하면 실행은 성공으로 남으므로 따로 센다. 1건부터 주황."),
  stat(63, "실행 수 · 7일", f"SELECT count() AS v FROM {DR} WHERE {W7}", 12, 17, 4, fixed(BLUE), "suffix:회", 0, "최근 7일의 DAG 실행 수(10분 점검이 하루 144회로 대부분)."),
  stat(64, "매시 집계 소요", f"SELECT start_date AS time, duration_sec AS v FROM {DR} WHERE dag_id = 'dbt_hourly' AND state = 'success' AND start_date >= now() - INTERVAL 7 DAY ORDER BY start_date", 16, 17, 4, fixed(PURPLE), "s", 0,
       "매시 05분에 도는 dbt 집계(분 단위 표와 비용 표)의 가장 최근 소요 시간. 아래 선은 최근 7일.", spark="7d"),
- stat(65, "기록 옮긴 지", f"SELECT dateDiff('second', max(synced_at), now()) AS v FROM {DR}", 20, 17, 4, [{"color": GREEN, "value": None}, {"color": ORANGE, "value": 1500}, {"color": RED, "value": 3600}], "s", 0,
-      "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다.", mode="background_solid"),
+ stat(65, "기록 옮긴 지", f"SELECT dateDiff('second', max(synced_at), now()) AS v FROM {DR}", 20, 17, 4, [{"color": SKY, "value": None}, {"color": ORANGE, "value": 1500}, {"color": RED, "value": 3600}], "s", 0,
+      "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다. 25분부터 주황, 1시간부터 빨강."),
  {"id": 66, "type": "status-history", "title": "최근 48시간 작업 실행 (한 칸 = 1시간)", "datasource": DS, "gridPos": {"h": 10, "w": 24, "x": 0, "y": 21}, "timeFrom": "48h", "hideTimeOverride": True,
   "description": "초록: 그 시간에 시작한 실행이 모두 성공 · 빨강: 실패가 하나라도 있음 · 파랑: 아직 실행 중 · 빈 칸: 그 시간에 시작한 실행 없음(하루 한 번 도는 작업).",
   "options": {"showValue": "never", "rowHeight": 0.82, "colWidth": 0.9, "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True}, "tooltip": {"mode": "single"}},
@@ -109,8 +111,8 @@ panels = [
                  + f" FROM {DR} WHERE start_date >= now() - INTERVAL 48 HOUR GROUP BY time ORDER BY time", ts=True)},
  {"id": 67, "type": "table", "title": "작업별 상태 (최근 7일)", "datasource": DS, "gridPos": {"h": 15, "w": 15, "x": 0, "y": 31}, "options": {"showHeader": True, "cellHeight": "sm"},
   "fieldConfig": {"defaults": {"custom": {"align": "right"}}, "overrides": [col("job", "작업", width=165, extra=[{"id": "custom.align", "value": "left"}]), col("dag", "DAG", width=145, extra=[{"id": "custom.align", "value": "left"}]),
-      col("last_start", "마지막 실행 (UTC)", width=142), col("last_state", "결과", width=64, extra=[BG, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=72),
-      col("runs", "실행", "locale", 0, width=62), col("ok_pct", "성공률", "percent", 1, width=76, extra=[BG, {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}]}}]),
+      col("last_start", "마지막 실행 (UTC)", width=142), col("last_state", "결과", width=64, extra=[TXT, STATE_MAP, {"id": "custom.align", "value": "center"}]), col("last_sec", "소요", "s", 0, width=72),
+      col("runs", "실행", "locale", 0, width=62), col("ok_pct", "성공률", "percent", 1, width=76, extra=[TXT, {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 95}, {"color": GREEN, "value": 99}]}}]),
       col("avg_sec", "평균 소요", "s", 0, width=92), col("max_sec", "최대 소요", "s", 0, width=92)]},
   "targets": tgt(f"SELECT {DAG_LABEL} AS job, dag_id AS dag, formatDateTime(max(start_date), '%m-%d %H:%i') AS last_start, argMax(state, start_date) AS last_state, argMax(duration_sec, start_date) AS last_sec, count() AS runs, "
                  f"100 * countIf(state = 'success') / greatest(countIf(state IN ('success', 'failed')), 1) AS ok_pct, avgIf(duration_sec, state = 'success') AS avg_sec, maxIf(duration_sec, state = 'success') AS max_sec "
@@ -123,7 +125,7 @@ panels = [
  stat(20, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
  stat(21, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background_solid"),
  stat(22, "99% 미만 칸 없이 연속", f"SELECT dateDiff('day', max(d), (SELECT max(day_utc) FROM {UP})) AS v FROM (SELECT day_utc AS d FROM {UP} WHERE cells_below_99 > 0 UNION ALL SELECT day_utc AS d FROM {BN} WHERE cells_below_99 > 0)",
-      8, 17, 4, [{"color": ORANGE, "value": None}, {"color": GREEN, "value": 7}], "suffix:일", 0, "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸이 두 거래소 어디에도 없었던 날이 며칠째인가.", mode="background_solid"),
+      8, 17, 4, [{"color": ORANGE, "value": None}, {"color": BLUE, "value": 7}], "suffix:일", 0, "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸이 두 거래소 어디에도 없었던 날이 며칠째인가."),
  stat(23, "다시 받아 메운 체결", f"SELECT sum(rows_new) / 1e4 AS v FROM {BF} WHERE status = 'ok'", 12, 17, 4, fixed(TEAL), "suffix:만 건", 1, "끊긴 구간·부족한 칸을 거래소 API 로 다시 받아 새로 넣은 체결 건수(2026-11-24 부터). 이미 있던 건은 세지 않는다."),
  stat(24, "되살릴 수 없는 칸", f"SELECT (SELECT sum(cells_unrecoverable) FROM {UP}) + (SELECT sum(cells_unrecoverable) FROM {BN}) AS v", 16, 17, 4, fixed(PINK), "suffix:칸", 0,
       "거래소가 더는 과거 체결을 주지 않아(상장 폐지, 조회 기한 초과) 메울 수 없다고 판정한 (종목, 시간) 칸. 2026-11-24 부터 누적. 하루에 비교하는 칸은 두 거래소 합쳐 약 2만."),
@@ -138,11 +140,11 @@ panels = [
 
  row(102, "④ 얼마나 끊기나  ·  가동률과 끊긴 시간", 25),
  {"id": 30, "type": "bargauge", "title": "가동률 (최근 7일)", "datasource": DS, "gridPos": {"h": 8, "w": 8, "x": 0, "y": 26},
-  "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작한다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
+  "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작하고, 색은 흐름의 색이다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
   "options": {"displayMode": "basic", "orientation": "horizontal", "showUnfilled": True, "valueMode": "color", "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}},
   "fieldConfig": {"defaults": {"unit": "percent", "decimals": 3, "min": 99.8, "max": 100, "color": {"mode": "thresholds"},
                                "thresholds": {"mode": "absolute", "steps": [{"color": RED, "value": None}, {"color": ORANGE, "value": 99.9}, {"color": GREEN, "value": 99.95}]}},
-                  "overrides": [col("ut", "Upbit 체결"), col("uo", "Upbit 호가"), col("bt", "Binance 체결"), col("bd", "Binance 호가")]},
+                  "overrides": [col(f, n, extra=[{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]) for f, (n, c) in zip(("ut", "uo", "bt", "bd"), STREAMS.values())]},
   "targets": tgt("SELECT 100 * (1 - sumIf(gap_sec_total, source = 'upbit' AND stream = 'trades') / 604800) AS ut, 100 * (1 - sumIf(gap_sec_total, source = 'upbit' AND stream = 'orderbook') / 604800) AS uo, "
                  "100 * (1 - sumIf(gap_sec_total, source = 'binance' AND stream = 'trades') / 604800) AS bt, 100 * (1 - sumIf(gap_sec_total, source = 'binance' AND stream = 'depth') / 604800) AS bd "
                  f"FROM {GAPS} WHERE day_utc >= today() - 7 AND day_utc < today()")},

@@ -54,7 +54,7 @@
       "id": 10,
       "type": "stat",
       "title": "Upbit 체결",
-      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.",
+      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 바탕은 흐름의 색(흰 글자가 읽히게 한 단계 어둡게), 5초를 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -85,16 +85,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#D9630A",
                 "value": null
               },
               {
-                "color": "#FF9830",
-                "value": 5000
-              },
-              {
                 "color": "#E02F44",
-                "value": 30000
+                "value": 5000
               }
             ]
           },
@@ -121,7 +117,7 @@
       "id": 11,
       "type": "stat",
       "title": "Upbit 호가",
-      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.",
+      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 바탕은 흐름의 색(흰 글자가 읽히게 한 단계 어둡게), 5초를 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -152,16 +148,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#2F6FD6",
                 "value": null
               },
               {
-                "color": "#FF9830",
-                "value": 5000
-              },
-              {
                 "color": "#E02F44",
-                "value": 30000
+                "value": 5000
               }
             ]
           },
@@ -188,7 +180,7 @@
       "id": 12,
       "type": "stat",
       "title": "Binance 체결",
-      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.",
+      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 바탕은 흐름의 색(흰 글자가 읽히게 한 단계 어둡게), 5초를 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -219,16 +211,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#B08D00",
                 "value": null
               },
               {
-                "color": "#FF9830",
-                "value": 5000
-              },
-              {
                 "color": "#E02F44",
-                "value": 30000
+                "value": 5000
               }
             ]
           },
@@ -255,7 +243,7 @@
       "id": 13,
       "type": "stat",
       "title": "Binance 호가",
-      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 5초까지 초록, 30초를 넘으면 빨강.",
+      "description": "신선도 = 5분마다 잰 시각에서, 표에 들어온 가장 최근 데이터의 수신 시각을 뺀 것. 거래소에서 온 데이터가 조회 가능해지기까지 걸리는 시간의 위쪽 한계다. 바탕은 흐름의 색(흰 글자가 읽히게 한 단계 어둡게), 5초를 넘으면 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -286,16 +274,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#8E5BB0",
                 "value": null
               },
               {
-                "color": "#FF9830",
-                "value": 5000
-              },
-              {
                 "color": "#E02F44",
-                "value": 30000
+                "value": 5000
               }
             ]
           },
@@ -456,7 +440,7 @@
         "y": 3
       },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "textMode": "value",
@@ -475,7 +459,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#19C8B9",
                 "value": null
               },
               {
@@ -845,7 +829,7 @@
       "id": 61,
       "type": "stat",
       "title": "실패한 실행 · 7일",
-      "description": "최근 7일에 실패로 끝난 DAG 실행 수.",
+      "description": "최근 7일에 실패로 끝난 DAG 실행 수. 1건부터 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -857,7 +841,7 @@
         "y": 17
       },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "textMode": "value",
@@ -876,7 +860,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#D5D6DE",
                 "value": null
               },
               {
@@ -908,7 +892,7 @@
       "id": 62,
       "type": "stat",
       "title": "재시도한 태스크 · 7일",
-      "description": "한 번에 끝나지 않고 다시 시도한 태스크 수. 재시도로 성공하면 실행은 성공으로 남으므로 따로 센다.",
+      "description": "한 번에 끝나지 않고 다시 시도한 태스크 수. 재시도로 성공하면 실행은 성공으로 남으므로 따로 센다. 1건부터 주황.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -920,7 +904,7 @@
         "y": 17
       },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "textMode": "value",
@@ -939,7 +923,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#D5D6DE",
                 "value": null
               },
               {
@@ -1091,7 +1075,7 @@
       "id": 65,
       "type": "stat",
       "title": "기록 옮긴 지",
-      "description": "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다.",
+      "description": "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다. 25분부터 주황, 1시간부터 빨강.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -1103,7 +1087,7 @@
         "y": 17
       },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "textMode": "value",
@@ -1122,7 +1106,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#37A34A",
+                "color": "#6ED0E0",
                 "value": null
               },
               {
@@ -1496,8 +1480,7 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-background",
-                  "mode": "basic"
+                  "type": "color-text"
                 }
               },
               {
@@ -1609,8 +1592,7 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-background",
-                  "mode": "basic"
+                  "type": "color-text"
                 }
               },
               {
@@ -1966,7 +1948,7 @@
         "y": 47
       },
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "textMode": "value",
@@ -1989,7 +1971,7 @@
                 "value": null
               },
               {
-                "color": "#37A34A",
+                "color": "#3D8BFF",
                 "value": 7
               }
             ]
@@ -2319,7 +2301,7 @@
         "x": 0,
         "y": 56
       },
-      "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작한다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
+      "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작하고, 색은 흐름의 색이다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
       "options": {
         "displayMode": "basic",
         "orientation": "horizontal",
@@ -2370,6 +2352,13 @@
               {
                 "id": "displayName",
                 "value": "Upbit 체결"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF780A"
+                }
               }
             ]
           },
@@ -2382,6 +2371,13 @@
               {
                 "id": "displayName",
                 "value": "Upbit 호가"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3D8BFF"
+                }
               }
             ]
           },
@@ -2394,6 +2390,13 @@
               {
                 "id": "displayName",
                 "value": "Binance 체결"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2CC0C"
+                }
               }
             ]
           },
@@ -2406,6 +2409,13 @@
               {
                 "id": "displayName",
                 "value": "Binance 호가"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
               }
             ]
           }
