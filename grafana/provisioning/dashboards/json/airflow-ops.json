@@ -54,7 +54,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "① 지금  ·  최근 7일",
+      "title": "① 지금 잘 돌고 있나  ·  최근 7일의 상태와 소요 시간",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -447,262 +447,18 @@
       ]
     },
     {
-      "id": 20,
-      "type": "status-history",
-      "title": "최근 48시간 작업 실행 (한 칸 = 1시간)",
-      "description": "초록: 그 시간에 시작한 실행이 모두 성공 · 빨강: 실패가 하나라도 있음 · 파랑: 아직 실행 중 · 빈 칸: 그 시간에 시작한 실행 없음(하루 한 번 도는 작업).",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "mp2-clickhouse"
-      },
-      "gridPos": {
-        "h": 10,
-        "w": 24,
-        "x": 0,
-        "y": 7
-      },
-      "options": {
-        "showValue": "never",
-        "rowHeight": 0.82,
-        "colWidth": 0.9,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 1
-          },
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#E02F44",
-                "value": null
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "2": {
-                  "text": "성공",
-                  "color": "#37A34A",
-                  "index": 0
-                },
-                "0": {
-                  "text": "실패",
-                  "color": "#E02F44",
-                  "index": 1
-                },
-                "1": {
-                  "text": "실행 중",
-                  "color": "#3D8BFF",
-                  "index": 2
-                }
-              }
-            }
-          ]
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d0"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "10분 점검"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d1"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "실행 기록 옮기기"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d2"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "매시 집계 (dbt)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d3"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "하루 마감 집계 (dbt)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d4"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Binance 대조 · 다시 받기"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d5"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Upbit 공백 다시 받기"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d6"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Upbit 대조"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d7"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Parquet 변환"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d8"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "바깥 백업"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d9"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "비용 표 백업"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d10"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "원문 재압축"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d11"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "종목 목록 갱신"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "d12"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "알림 통로 점검"
-              }
-            ]
-          }
-        ]
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "mp2-clickhouse"
-          },
-          "rawSql": "SELECT toStartOfHour(start_date) AS time, if(countIf(dag_id = 'health_check') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'health_check')) AS d0, if(countIf(dag_id = 'ops_airflow_runs') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'ops_airflow_runs')) AS d1, if(countIf(dag_id = 'dbt_hourly') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'dbt_hourly')) AS d2, if(countIf(dag_id = 'dbt_daily_finalize') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'dbt_daily_finalize')) AS d3, if(countIf(dag_id = 'reconcile_binance') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'reconcile_binance')) AS d4, if(countIf(dag_id = 'backfill_upbit_gaps') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backfill_upbit_gaps')) AS d5, if(countIf(dag_id = 'reconcile_upbit') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'reconcile_upbit')) AS d6, if(countIf(dag_id = 'export_columnar') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'export_columnar')) AS d7, if(countIf(dag_id = 'backup_daily') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backup_daily')) AS d8, if(countIf(dag_id = 'backup_marts') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backup_marts')) AS d9, if(countIf(dag_id = 'recompress_raw') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'recompress_raw')) AS d10, if(countIf(dag_id = 'market_listing') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'market_listing')) AS d11, if(countIf(dag_id = 'alert_canary') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'alert_canary')) AS d12 FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 48 HOUR GROUP BY time ORDER BY time",
-          "format": 0,
-          "queryType": "timeseries",
-          "editorType": "sql",
-          "refId": "A"
-        }
-      ],
-      "timeFrom": "48h",
-      "hideTimeOverride": true
-    },
-    {
       "id": 21,
       "type": "table",
-      "title": "작업별 상태 (최근 7일)",
+      "title": "작업별 상태 (최근 7일, 시각은 UTC)",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
         "h": 15,
-        "w": 15,
+        "w": 13,
         "x": 0,
-        "y": 17
+        "y": 7
       },
       "options": {
         "showHeader": true,
@@ -727,7 +483,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 165
+                "value": 158
               },
               {
                 "id": "custom.align",
@@ -747,7 +503,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 138
               },
               {
                 "id": "custom.align",
@@ -763,11 +519,11 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "마지막 실행 (UTC)"
+                "value": "마지막 실행"
               },
               {
                 "id": "custom.width",
-                "value": 142
+                "value": 96
               }
             ]
           },
@@ -783,7 +539,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 64
+                "value": 54
               },
               {
                 "id": "custom.cellOptions",
@@ -847,7 +603,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 72
+                "value": 66
               }
             ]
           },
@@ -871,7 +627,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 62
+                "value": 56
               }
             ]
           },
@@ -895,7 +651,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 76
+                "value": 70
               },
               {
                 "id": "custom.cellOptions",
@@ -933,7 +689,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "평균 소요"
+                "value": "평균"
               },
               {
                 "id": "unit",
@@ -945,7 +701,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 92
+                "value": 72
               }
             ]
           },
@@ -957,7 +713,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "최대 소요"
+                "value": "최대"
               },
               {
                 "id": "unit",
@@ -969,7 +725,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 92
+                "value": 72
               }
             ]
           }
@@ -999,10 +755,10 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 15,
-        "w": 9,
-        "x": 15,
-        "y": 17
+        "h": 7,
+        "w": 11,
+        "x": 13,
+        "y": 7
       },
       "options": {
         "legend": {
@@ -1261,13 +1017,13 @@
     {
       "id": 101,
       "type": "row",
-      "title": "② 실패 이력  ·  2026-11-24 가동부터",
+      "title": "② 가동부터 무엇이 언제 왜 실패했나  ·  2026-11-24 ~",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 22
       },
       "panels": []
     },
@@ -1284,7 +1040,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1343,7 +1099,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1402,7 +1158,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1461,7 +1217,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1520,7 +1276,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1579,7 +1335,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 33
+        "y": 23
       },
       "options": {
         "colorMode": "value",
@@ -1635,10 +1391,10 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 14,
-        "w": 11,
-        "x": 0,
-        "y": 37
+        "h": 12,
+        "w": 7,
+        "x": 6,
+        "y": 36
       },
       "options": {
         "legend": {
@@ -1880,17 +1636,316 @@
     {
       "id": 37,
       "type": "text",
-      "title": "무엇이 왜 실패했나 (실패 100건, 2026-11-24 ~ 12-23)",
+      "title": "왜 실패했고 무엇을 고쳤나 (100건)",
       "gridPos": {
-        "h": 14,
-        "w": 13,
-        "x": 11,
-        "y": 37
+        "h": 12,
+        "w": 11,
+        "x": 13,
+        "y": 36
       },
       "options": {
         "mode": "markdown",
-        "content": "| 작업 | 건 | 기간 | 원인 → 조치 |\n|---|---:|---|---|\n| 매시 집계 (dbt) | 58 | 11-24 ~ 27 | 매시마다 전 모델·전 테스트를 돌려 메모리 한도(2.4GiB) 초과 → 매시 대상을 골라 돌리게 |\n| 매시 집계 (dbt) | 6 | 12-03 · 05 · 07 | 호가 1분 집계가 메모리 한도 초과 → 빈 구간 없음 확인, 재발 없음 |\n| Binance 대조 | 8 | 11-25 ~ 12-02 | 대조 테스트가 **실제 유실**(15 ~ 31칸)을 잡음 → 부족한 칸을 다시 받는 단계 추가 |\n| Upbit 대조 | 6 | 11-25 ~ 12-01 | 같은 이유(84칸 등) → 공백 다시 받기 DAG 추가 |\n| 10분 점검 | 7 | 11-24 | 알림 함수 키 이름 오류 → 당일 수정 |\n| Parquet 변환 | 6 | 11-25 ~ 27 | 자정 경계 행으로 변환 뒤 검증이 거부 → 날짜 경계 처리 수정 |\n| 하루 마감 집계 | 4 | 11-28 ~ 12-01 | 7일치를 통째 다시 계산해 메모리 초과 → 하루치만 계산하게 |\n| 바깥 백업 | 3 | 11-24, 12-21 · 22 | 바깥 저장소 여유 부족을 사전 점검이 잡음 → 재압축 · 보관 기간 조정 |\n| 두 대조 | 2 | 12-23 | 장비를 옮긴 날(약 14.6시간 정지) 분량 |\n\n성격별: 메모리 한도 약 70 · 검증이 실제 문제를 잡아 멈춘 것 약 25 · 코드 실수 9. 2027-01-02 에 로그로 확인한 내용이며 자동으로 갱신되지 않는다."
+        "content": "| 작업 | 건 | 원인 → 조치 |\n|---|---:|---|\n| 매시 집계 | 58 | 매시마다 전 모델·전 테스트 → 메모리 한도 초과 → **대상을 골라 돌리게** |\n| 매시 집계 | 6 | 호가 1분 집계 메모리 초과 → 빈 구간 없음 확인, 재발 없음 |\n| Binance 대조 | 8 | 테스트가 **실제 유실**(15 ~ 31칸)을 잡음 → **다시 받는 단계 추가** |\n| Upbit 대조 | 6 | 같은 이유(84칸 등) → **공백 다시 받기 DAG 추가** |\n| 10분 점검 | 7 | 알림 함수 키 이름 오류 → 당일 수정 |\n| Parquet 변환 | 6 | 자정 경계 행을 검증이 거부 → 날짜 경계 처리 수정 |\n| 하루 마감 집계 | 4 | 7일치 통째 재계산 → 메모리 초과 → **하루치만** |\n| 바깥 백업 | 3 | 저장소 여유 부족을 사전 점검이 잡음 → 재압축 |\n| 두 대조 | 2 | 장비를 옮긴 날(14.6시간 정지) 분량 |\n\n**메모리 한도 약 70 · 검증이 실제 문제를 잡은 것 약 25 · 코드 실수 9.** 태스크 로그로 확인(2027-01-02), 손으로 쓴 표."
       }
+    },
+    {
+      "id": 39,
+      "type": "bargauge",
+      "title": "작업별 실패 (가동부터)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 6,
+        "x": 0,
+        "y": 36
+      },
+      "description": "실패로 끝난 실행 100건이 어느 작업에서 났나. 0 은 한 번도 실패로 끝난 적이 없는 작업.",
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d0"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "10분 점검"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8AB8FF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d1"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "실행 기록 옮기기"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A0A4B8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "매시 집계 (dbt)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "하루 마감 집계 (dbt)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF780A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d4"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance 대조 · 다시 받기"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2CC0C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d5"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 공백 다시 받기"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#19C8B9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d6"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 대조"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3D8BFF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d7"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Parquet 변환"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF6EB4"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d8"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "바깥 백업"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6ED0E0"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d9"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "비용 표 백업"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d10"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "원문 재압축"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4A2FF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d11"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "종목 목록 갱신"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2A65A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d12"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "알림 통로 점검"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E0B400"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(dag_id = 'health_check') AS d0, countIf(dag_id = 'ops_airflow_runs') AS d1, countIf(dag_id = 'dbt_hourly') AS d2, countIf(dag_id = 'dbt_daily_finalize') AS d3, countIf(dag_id = 'reconcile_binance') AS d4, countIf(dag_id = 'backfill_upbit_gaps') AS d5, countIf(dag_id = 'reconcile_upbit') AS d6, countIf(dag_id = 'export_columnar') AS d7, countIf(dag_id = 'backup_daily') AS d8, countIf(dag_id = 'backup_marts') AS d9, countIf(dag_id = 'recompress_raw') AS d10, countIf(dag_id = 'market_listing') AS d11, countIf(dag_id = 'alert_canary') AS d12 FROM mp2.ops_airflow_dag_runs FINAL WHERE state = 'failed'",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
     },
     {
       "id": 38,
@@ -1902,10 +1957,10 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 10,
+        "h": 9,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 27
       },
       "options": {
         "showValue": "never",
@@ -2140,19 +2195,6 @@
       ]
     },
     {
-      "id": 102,
-      "type": "row",
-      "title": "③ 얼마나 걸리나  ·  하루 한 번 도는 작업",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 61
-      },
-      "panels": []
-    },
-    {
       "id": 40,
       "type": "timeseries",
       "title": "하루 한 번 도는 작업의 소요 시간",
@@ -2162,10 +2204,10 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 10,
-        "w": 24,
-        "x": 0,
-        "y": 62
+        "h": 8,
+        "w": 11,
+        "x": 13,
+        "y": 14
       },
       "options": {
         "legend": {
