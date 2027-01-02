@@ -17,7 +17,7 @@
     "from": "now-40d",
     "to": "now"
   },
-  "refresh": "",
+  "refresh": "1m",
   "templating": {
     "list": []
   },
@@ -27,14 +27,14 @@
       "type": "text",
       "title": "",
       "gridPos": {
-        "h": 3,
+        "h": 2,
         "w": 24,
         "x": 0,
         "y": 0
       },
       "options": {
         "mode": "markdown",
-        "content": "**수집 품질** = 모은 체결이 거래소가 공식으로 발표하는 값과 얼마나 같은가, 얼마나 끊겼고 얼마나 다시 메웠는가  ·  하루에 한 번 갱신(전날 분)\n\n**일치율** = 우리가 모은 체결량 ÷ 거래소 1시간 봉의 체결량 (Upbit 은 거래량, Binance 는 체결 건수). (종목, 시간) 한 칸씩 비교한다.  ·  체결은 끊긴 구간을 거래소 API 로 다시 받아 메운다. **호가는 다시 받을 방법이 없어 끊긴 시간이 그대로 남는다.**"
+        "content": "**수집 품질** · 모은 체결을 거래소가 공식 발표하는 1시간 봉과 (종목, 시간) 한 칸씩 대조한다. 끊긴 구간의 체결은 거래소 API 로 다시 받아 메우고, **호가는 다시 받을 방법이 없어 끊긴 시간이 그대로 남는다.** · 대조는 하루 한 번(전날 분), 수집량·지연은 5분마다 갱신"
       }
     },
     {
@@ -47,15 +47,16 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
         "x": 0,
-        "y": 3
+        "y": 2
       },
       "options": {
         "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -71,16 +72,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "#E02F44",
                 "value": null
               },
               {
-                "color": "orange",
+                "color": "#FF9830",
                 "value": 99
               },
               {
-                "color": "green",
+                "color": "#96D98D",
                 "value": 99.9
+              },
+              {
+                "color": "#37A34A",
+                "value": 99.99
               }
             ]
           },
@@ -113,15 +118,16 @@
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
         "x": 4,
-        "y": 3
+        "y": 2
       },
       "options": {
         "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -137,16 +143,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "#E02F44",
                 "value": null
               },
               {
-                "color": "orange",
+                "color": "#FF9830",
                 "value": 99
               },
               {
-                "color": "green",
+                "color": "#96D98D",
                 "value": 99.9
+              },
+              {
+                "color": "#37A34A",
+                "value": 99.99
               }
             ]
           },
@@ -172,22 +182,23 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "99% 미만 칸 · 7일",
-      "description": "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸 수. 두 거래소 합.",
+      "title": "99% 미만 칸 없이 연속",
+      "description": "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸이 두 거래소 어디에도 없었던 날이 며칠째인가.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
         "x": 8,
-        "y": 3
+        "y": 2
       },
       "options": {
         "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -203,16 +214,16 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#FF9830",
                 "value": null
               },
               {
-                "color": "orange",
-                "value": 1
+                "color": "#37A34A",
+                "value": 7
               }
             ]
           },
-          "unit": "locale",
+          "unit": "suffix:일",
           "decimals": 0
         },
         "overrides": []
@@ -223,7 +234,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT (SELECT sum(cells_below_99) FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 7) + (SELECT sum(cells_below_99) FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 7) AS v",
+          "rawSql": "SELECT dateDiff('day', max(d), (SELECT max(day_utc) FROM mp2.dq_upbit_reconcile_daily)) AS v FROM (SELECT day_utc AS d FROM mp2.dq_upbit_reconcile_daily WHERE cells_below_99 > 0 UNION ALL SELECT day_utc AS d FROM mp2.dq_binance_reconcile_daily WHERE cells_below_99 > 0)",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
@@ -234,80 +245,23 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "되살릴 수 없는 칸",
-      "description": "거래소가 더는 과거 체결을 주지 않아(상장 폐지, 조회 기한 초과) 메울 수 없다고 판정한 칸. 2026-11-24 부터 누적.",
+      "title": "누적 수집",
+      "description": "2026-11-24 부터 네 흐름(Upbit 체결·호가, Binance 체결·호가)으로 받은 메시지 수.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
         "x": 12,
-        "y": 3
+        "y": 2
       },
       "options": {
         "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "locale",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "mp2-clickhouse"
-          },
-          "rawSql": "SELECT (SELECT sum(cells_unrecoverable) FROM mp2.dq_upbit_reconcile_daily) + (SELECT sum(cells_unrecoverable) FROM mp2.dq_binance_reconcile_daily) AS v",
-          "format": 1,
-          "queryType": "table",
-          "editorType": "sql",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "다시 받아 메운 체결",
-      "description": "끊긴 구간·부족한 칸을 거래소 API 로 다시 받아 새로 넣은 체결 건수. 이미 있던 건은 세지 않는다.",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "mp2-clickhouse"
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 16,
-        "y": 3
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -328,7 +282,7 @@
               }
             ]
           },
-          "unit": "suffix:만 건",
+          "unit": "suffix:억 건",
           "decimals": 1
         },
         "overrides": []
@@ -339,7 +293,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT sum(rows_new) / 1e4 AS v FROM mp2.backfill_runs WHERE status = 'ok'",
+          "rawSql": "SELECT sum(rows) / 1e8 AS v FROM mp2.dq_ingest_daily",
           "format": 1,
           "queryType": "table",
           "editorType": "sql",
@@ -348,24 +302,25 @@
       ]
     },
     {
-      "id": 7,
+      "id": 6,
       "type": "stat",
-      "title": "집계 후 경과",
-      "description": "Upbit 대조가 마지막으로 돈 뒤 지난 시간. 매일 06:35 UTC 에 돈다. 26시간까지 초록.",
+      "title": "지금 수집 속도",
+      "description": "최근 5분 동안 네 흐름으로 받은 메시지 수를 초당으로. 아래 선은 최근 6시간.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 20,
-        "y": 3
+        "x": 16,
+        "y": 2
       },
       "options": {
-        "colorMode": "background_solid",
-        "graphMode": "none",
+        "colorMode": "value",
+        "graphMode": "area",
         "justifyMode": "center",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -381,20 +336,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#5794F2",
                 "value": null
-              },
-              {
-                "color": "orange",
-                "value": 93600
-              },
-              {
-                "color": "red",
-                "value": 180000
               }
             ]
           },
-          "unit": "s",
+          "unit": "suffix:건/초",
           "decimals": 0
         },
         "overrides": []
@@ -405,52 +352,164 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT dateDiff('second', max(reconciled_at), now()) AS v FROM mp2.dq_upbit_reconcile_daily",
-          "format": 1,
-          "queryType": "table",
+          "rawSql": "SELECT ts AS time, sum(rows_5m) / 300 AS v FROM mp2.ops_metrics_5m WHERE stream != 'host' AND ts >= now() - INTERVAL 6 HOUR GROUP BY ts ORDER BY ts",
+          "format": 0,
+          "queryType": "timeseries",
           "editorType": "sql",
           "refId": "A"
         }
-      ]
+      ],
+      "timeFrom": "6h",
+      "hideTimeOverride": true
     },
     {
-      "id": 8,
-      "type": "timeseries",
-      "title": "날짜별 체결 일치율",
-      "description": "100 에 가까울수록 좋다. 세로축은 99% 부터.",
+      "id": 7,
+      "type": "stat",
+      "title": "수신 지연 (Upbit 체결)",
+      "description": "거래소가 찍은 시각과 우리가 받은 시각의 차이, 최근 5분의 중앙값. 아래 선은 최근 6시간.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 7
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 2
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
         }
       },
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4
+          "color": {
+            "mode": "thresholds"
           },
-          "unit": "percent",
-          "decimals": 3,
-          "min": 99
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#B877D9",
+                "value": null
+              }
+            ]
+          },
+          "unit": "ms",
+          "decimals": 0
         },
         "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT ts AS time, lag_p50_ms AS v FROM mp2.ops_metrics_5m WHERE stream = 'upbit/trades' AND ts >= now() - INTERVAL 6 HOUR ORDER BY ts",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "6h",
+      "hideTimeOverride": true
+    },
+    {
+      "id": 8,
+      "type": "status-history",
+      "title": "날짜별 체결 일치율 (최근 40일, 한 칸 = 하루)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      },
+      "description": "초록 99.99% 이상 · 연두 99.9% 이상 · 주황 99% 이상 · 빨강 99% 미만. 칸에 마우스를 올리면 값이 보인다.",
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.85,
+        "colWidth": 0.92,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 3,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E02F44",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 99
+              },
+              {
+                "color": "#96D98D",
+                "value": 99.9
+              },
+              {
+                "color": "#37A34A",
+                "value": 99.99
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 1
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance"
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
@@ -469,61 +528,8 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "날짜별 99% 미만 칸 수",
-      "description": "0 이 정상.",
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "mp2-clickhouse"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 7
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "stacking": {
-              "mode": "normal"
-            }
-          },
-          "unit": "locale",
-          "decimals": 0,
-          "min": 0
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "grafana-clickhouse-datasource",
-            "uid": "mp2-clickhouse"
-          },
-          "rawSql": "SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, cells_below_99 AS upbit FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 40) u FULL JOIN (SELECT toDateTime(day_utc) AS time, cells_below_99 AS binance FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 40) b USING (time) ORDER BY time",
-          "format": 0,
-          "queryType": "timeseries",
-          "editorType": "sql",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "날짜별 끊긴 시간 (초)",
-      "description": "수집기가 스스로 적은 끊김(재접속, 배포, 무응답)의 하루 합. 체결은 다시 받아 메우고 호가는 남는다. 세로축은 로그 눈금이다 - 12-22~23 은 장비를 옮기느라 약 14.6시간 꺼져 있었다.",
+      "title": "지금 들어오는 양 (최근 6시간, 초당 건수)",
+      "description": "5분마다 잰 네 흐름의 수신량. 쌓아서 그린다.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -532,7 +538,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 15
+        "y": 12
       },
       "options": {
         "legend": {
@@ -540,27 +546,208 @@
           "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi"
+          "mode": "multi",
+          "sort": "desc"
         }
       },
       "fieldConfig": {
         "defaults": {
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4,
-            "scaleDistribution": {
-              "type": "log",
-              "log": 10
+            "lineWidth": 1,
+            "fillOpacity": 45,
+            "stacking": {
+              "mode": "normal"
+            },
+            "showPoints": "never"
+          },
+          "unit": "suffix:건/초",
+          "decimals": 0,
+          "min": 0,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/orderbook"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/depth"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT ts AS time, stream AS s, rows_5m / 300 AS v FROM mp2.ops_metrics_5m WHERE stream != 'host' AND ts >= now() - INTERVAL 6 HOUR ORDER BY ts",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "6h",
+      "hideTimeOverride": true
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "날짜별 끊긴 시간 (초)",
+      "description": "수집기가 스스로 적은 끊김(재접속, 배포, 무응답)의 하루 합을 쌓은 것. 체결은 다시 받아 메우고 호가는 남는다. 세로축은 10분에서 자른다 - 12-22~23 은 장비를 옮기느라 약 14.6시간 꺼져 있어 막대가 위로 잘린다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
             }
           },
           "unit": "s",
           "decimals": 0,
+          "min": 0,
+          "max": 600,
           "displayName": "${__field.labels.s}"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/orderbook"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/depth"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
@@ -579,8 +766,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "날짜별 수신 지연 (상위 5%)",
-      "description": "거래소가 찍은 시각과 우리가 받은 시각의 차이. 하루 중 느린 쪽 5% 지점.",
+      "title": "날짜별 수신 지연 (느린 쪽 5%)",
+      "description": "거래소가 찍은 시각과 우리가 받은 시각의 차이, 하루 중 느린 쪽 5% 지점. Binance 는 거래소 시계와 우리 시계의 차이 때문에 값이 0 근처나 음수로 나와 뺐다.",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
         "uid": "mp2-clickhouse"
@@ -588,8 +775,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 15
+        "x": 0,
+        "y": 20
       },
       "options": {
         "legend": {
@@ -597,7 +784,8 @@
           "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi"
+          "mode": "multi",
+          "sort": "desc"
         }
       },
       "fieldConfig": {
@@ -606,15 +794,75 @@
             "drawStyle": "line",
             "lineWidth": 2,
             "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 4
+            "showPoints": "never"
           },
           "unit": "ms",
           "decimals": 0,
           "min": 0,
           "displayName": "${__field.labels.s}"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/orderbook"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/depth"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
@@ -622,7 +870,7 @@
             "type": "grafana-clickhouse-datasource",
             "uid": "mp2-clickhouse"
           },
-          "rawSql": "SELECT toDateTime(day_utc) AS time, stream AS s, lag_p95_ms AS v FROM mp2.dq_ingest_daily WHERE day_utc >= today() - 40 ORDER BY time",
+          "rawSql": "SELECT toDateTime(day_utc) AS time, stream AS s, lag_p95_ms AS v FROM mp2.dq_ingest_daily WHERE day_utc >= today() - 40 AND stream LIKE 'upbit/%' ORDER BY time",
           "format": 0,
           "queryType": "timeseries",
           "editorType": "sql",
@@ -632,6 +880,100 @@
     },
     {
       "id": 12,
+      "type": "timeseries",
+      "title": "날짜별 99% 미만 칸 수",
+      "description": "다시 받은 뒤에도 일치율이 99% 에 못 미친 (종목, 시간) 칸. 0 이 정상. 하루에 비교하는 칸은 Upbit 약 7천, Binance 약 1만 3천.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Upbit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FADE2A",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Binance"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT time, upbit, binance FROM (SELECT toDateTime(day_utc) AS time, cells_below_99 AS upbit FROM mp2.dq_upbit_reconcile_daily WHERE day_utc >= today() - 40) u FULL JOIN (SELECT toDateTime(day_utc) AS time, cells_below_99 AS binance FROM mp2.dq_binance_reconcile_daily WHERE day_utc >= today() - 40) b USING (time) ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
       "type": "table",
       "title": "날짜별 요약 (최근 40일)",
       "datasource": {
@@ -642,13 +984,18 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 28
       },
       "options": {
-        "showHeader": true
+        "showHeader": true,
+        "cellHeight": "sm"
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "align": "right"
+          }
+        },
         "overrides": [
           {
             "matcher": {
@@ -662,7 +1009,11 @@
               },
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
               }
             ]
           },
@@ -683,6 +1034,37 @@
               {
                 "id": "decimals",
                 "value": 3
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E02F44",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF9830",
+                      "value": 99
+                    },
+                    {
+                      "color": "#96D98D",
+                      "value": 99.9
+                    },
+                    {
+                      "color": "#37A34A",
+                      "value": 99.99
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -723,6 +1105,29 @@
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF9830",
+                      "value": 1
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -743,6 +1148,37 @@
               {
                 "id": "decimals",
                 "value": 3
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E02F44",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF9830",
+                      "value": 99
+                    },
+                    {
+                      "color": "#96D98D",
+                      "value": 99.9
+                    },
+                    {
+                      "color": "#37A34A",
+                      "value": 99.99
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -783,6 +1219,29 @@
               {
                 "id": "decimals",
                 "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF9830",
+                      "value": 1
+                    }
+                  ]
+                }
               }
             ]
           },
