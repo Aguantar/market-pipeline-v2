@@ -1,4 +1,4 @@
-"""10분마다: 적재 생존·공백·디스크, 그리고 다른 DAG 가 평소보다 오래 돌거나 제때 시작하지 않는지(01-02, docs/12 §28). 결과는 mp2.pipeline_incidents 에 남기고 critical 만 Slack. v1 16항목 중 이 스택에 남는 것만 (docs/01-design §6)."""
+"""10분마다: 적재 생존·공백·디스크, 그리고 다른 DAG 가 평소보다 오래 돌거나 제때 시작하지 않는지(01-02, docs/12 §28). 결과는 mp2.pipeline_incidents 에 남기고 critical 은 매번, warning 은 그 대상이 24시간 조용한 뒤 처음일 때만 Slack. v1 16항목 중 이 스택에 남는 것만 (docs/01-design §6)."""
 from __future__ import annotations
 
 import json
@@ -57,6 +57,18 @@ def airflow_issues(session, now: datetime, factor: float = OVERRUN_FACTOR, floor
     return out
 
 
+def first_warnings(h, issues: list[dict]) -> list[dict]:
+    """주의(warning) 중 Slack 으로 한 번 보낼 것: 그 대상에 지난 24시간 동안 주의·위험 기록이 없던 것.
+    주의는 기록만 남겼더니 12-25 ~ 28 의 디스크 주의가 나흘 동안 아무에게도 가지 않았다 (docs/12 §28). 표에 넣기 전에 불러야 한다."""
+    warns = [i for i in issues if i["status"] == "warning"]
+    if not warns:
+        return []
+    comps = ", ".join("'" + i["component"].replace("'", "") + "'" for i in warns)
+    recent = {r["component"] for r in h.get_records("SELECT DISTINCT component FROM mp2.pipeline_incidents WHERE stage = 'health' AND severity IN ('warning', 'critical') "
+                                                   f"AND detected_at >= now() - INTERVAL 24 HOUR AND component IN ({comps})")}
+    return [i for i in warns if i["component"] not in recent]
+
+
 def check(**context) -> dict:
     from hooks.clickhouse_hook import ClickHouseHook
     h = ClickHouseHook(); issues = []
@@ -81,6 +93,7 @@ def check(**context) -> dict:
         issues += [i for i in af if i["key"] not in seen]
     now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     if issues:
+        first = first_warnings(h, issues)
         rows = [{"detected_at": now, "stage": "health", "component": i["component"], "severity": i["status"], "title": "health_check",
                  "detail": i["message"], "source": "health_check", "dedup_key": i.get("key") or f"{i['component']}:{now[:13]}"} for i in issues]
         h.execute("INSERT INTO mp2.pipeline_incidents FORMAT JSONEachRow\n" + "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
@@ -88,6 +101,8 @@ def check(**context) -> dict:
         if crit:
             # 플러그인(v1) 계약은 {name, message}. 11-24 05:10~06:10 KeyError('name') 로 critical 7건이 발송되지 않았다 (worklog 11-25).
             send_health_alert([{"name": i["component"], "message": i["message"]} for i in crit])
+        if first:
+            send_health_alert([{"name": f"[주의] {i['component']}", "message": i["message"] + " (같은 대상의 주의는 24시간 조용한 뒤 처음일 때만 알림)"} for i in first])
     context["ti"].log.info("health: %d issue(s) %s free_gb=%.1f", len(issues), issues, free_gb)
     return {"issues": len(issues), "free_gb": round(free_gb, 1)}
 
