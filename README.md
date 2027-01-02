@@ -8,6 +8,7 @@ Upbit·Binance 시세를 웹소켓으로 받아 **불변 파일(JSONL.gz)** 과 
 - 전·후 비교: `docs/02-v1-v2-comparison.md` (v1 열 채움, v2 열은 7일 관찰 뒤 2026-12-02; §7 관찰 중 발견 11건·수정 11건)
 - 변경 연습: `docs/03-schema-version-exercise.md` (거래소 형식이 바뀌면 어디를 어떤 순서로)
 - 시간순 기록: `docs/worklog.md`
+- 실시간 화면(로그인 없이 보기 전용): [체결 비용](https://grafana.calmee.store/d/mp2-exec-cost) · [수집 품질](https://grafana.calmee.store/d/mp2-data-quality) — 공개 방식과 잠금은 `docs/12-liquidity-cost-draft.md` §25 에 적었습니다.
 
 ## 구조
 
@@ -65,7 +66,7 @@ dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status,
 airflow/dags/    위 DAG 12 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
-grafana/         체결 비용 화면 + 수집 품질 화면(대시보드 2개 + ClickHouse 데이터소스, 127.0.0.1:3000, docs/12 §13 · §24)
+grafana/         체결 비용 화면 + 수집 품질 화면(대시보드 2개 + ClickHouse 데이터소스, 127.0.0.1:3000, 바깥은 grafana.calmee.store 보기 전용, docs/12 §13 · §24 · §25)
 scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
 tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치) · backfill(매핑·조각·페이지)
 ```
