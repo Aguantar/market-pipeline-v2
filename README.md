@@ -65,7 +65,7 @@ dbt/             staging 4 · intermediate 7(종목 마스터 int_market_status,
 airflow/dags/    위 DAG 12 + mp2_common        airflow/plugins/  ClickHouse hook · Slack 콜백
 cd/              main.go - pull 방식 배포기 (docs/05)
 spark/           export_day_spark.py - compact 와 같은 입력·출력·검증을 Spark(local) 로. 11-25 1회 실행: ClickHouse 13.5분 vs Spark 87.9분 (docs/08)
-grafana/         체결 비용 화면(대시보드 1개 + ClickHouse 데이터소스, 127.0.0.1:3000, docs/12 §13)
+grafana/         체결 비용 화면 + 수집 품질 화면(대시보드 2개 + ClickHouse 데이터소스, 127.0.0.1:3000, docs/12 §13 · §24)
 scripts/         ops/heartbeat-push.sh · observe/collect_metrics.sh
 tests/           filesink · parse · chsink(통합) · sql_parse(생성 DDL 일치) · backfill(매핑·조각·페이지)
 ```
