@@ -1,4 +1,4 @@
-"""07:40 UTC(backup_daily 07:30 뒤), 대상일 = ds(어제): 체결 비용 표 4개의 하루치를 Parquet(zstd)로 뽑아 Oracle /mnt/backup/mp2/marts 로 보낸다 (docs/12 §21).
+"""07:40 UTC(backup_daily 07:30 뒤), 대상일 = ds(어제): 체결 비용 표 6개의 하루치를 Parquet(zstd)로 뽑아 Oracle /mnt/backup/mp2/marts 로 보낸다 (docs/12 §21).
 이력 표 2개는 다시 만들 수 없고, 1분 비용 표·품질 표는 호가 원본(ClickHouse 14일, Oracle Parquet 25일)이 사라지면 다시 만들 수 없다 → 바깥 사본은 지우지 않는다(보존 기한 없음).
 raw Parquet 과 다른 뿌리(marts/)에 둔다 - backup_daily 의 보존 삭제가 parquet/*/dt=* 를 지우기 때문.
 검증: 뽑은 파일을 되읽은 행 수 = 표의 그날 행 수, 그다음 rsync dry-run 차이 0."""
@@ -20,6 +20,8 @@ TABLES = {
     "mart_market_cost_profile_history": "as_of_day",
     "int_upbit_exec_cost_1m": "toDate(window_start, 'UTC')",
     "dq_exec_cost_daily": "day_utc",
+    "int_binance_exec_cost_5m": "toDate(window_start, 'UTC')",   # 01-02: 원본(raw_binance_depth)은 35일 뒤 지워진다 (docs/12 §29)
+    "mart_exchange_cost_daily": "day_utc",
 }
 
 
