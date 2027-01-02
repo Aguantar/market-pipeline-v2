@@ -32,7 +32,7 @@
 - Binance 호가(`raw_binance_depth`) 수집은 유지한다(12-31). 아직 쓰는 곳이 없으므로 거래소 간 체결 비용 비교를 다음 주제로 본다.
 
 ### 아직 안 한 것 · 정해지지 않은 것
-- (01-02 추가) 수집기 공백 기록이 빠지던 것은 고쳤다, 자동 업데이트의 서비스 재시작 제외는 설정 파일만 준비 → §27.
+- (01-02 추가) 수집기 공백 기록이 빠지던 것은 고쳤다, 자동 업데이트의 서비스 재시작 제외도 적용했다 → §27.
 
 - Binance 호가를 변경분에서 다시 세우기(초 단위 비교용). 무엇에 답하려는지 먼저 정해야 한다(§18 · §19 에서 초 단위 신호와 거래소 옮기기 모두 쓸모가 작았다).
 - 소액 실거래 대조(주문은 사용자가 직접).
@@ -1559,8 +1559,9 @@ Airflow 화면을 로그인 없이 열지 않은 이유: 실행 버튼 · 접속
 
 - 남는 것: 이 수정이 실제 겹침 상황에서 기록을 살리는지는 다음에 재접속과 묶음 INSERT 가 겹칠 때(한 달에 한두 번꼴) 보인다. 그때 두 연결의 공백이 모두 적히는지 확인.
 
-### 자동 업데이트 때의 서비스 재시작 (설정 파일만 준비, 미적용)
+### 자동 업데이트 때의 서비스 재시작 (09:55 UTC 적용)
 - 12-25 06:23:56 에 재시작된 서비스는 20개였다: `systemd-networkd` · `systemd-resolved` · `containerd` · `systemd-udevd` · `ssh` · `cron` · `systemd-journald` 등. needrestart 의 기본 제외 목록에는 `^network` · `^NetworkManager` 는 있지만 `systemd-networkd` 는 걸리지 않는다.
 - **어느 서비스가 36 ~ 40초 멈춤을 만들었는지는 가려내지 못했다.** 그래서 네트워크 쪽 둘(`systemd-networkd` · `systemd-resolved`)과 컨테이너 런타임 둘(`containerd` · `docker`)을 함께 빼는 설정을 `~/needrestart-mp2.conf` 로 준비했다(Perl 문법 확인).
 - 대가: 빠진 서비스는 재부팅 전까지 옛 라이브러리로 돈다. 보안 갱신이 쌓이면 수집을 멈춰도 되는 때에 직접 재시작해야 한다.
-- 적용은 sudo 가 필요해 사용자가 한다: `sudo cp ~/needrestart-mp2.conf /etc/needrestart/conf.d/mp2.conf`.
+- 적용은 sudo 가 필요해 사용자가 했다(09:55 UTC): `sudo cp ~/needrestart-mp2.conf /etc/needrestart/conf.d/mp2.conf`.
+- 확인: 적용본이 준비본과 같고, needrestart 가 읽는 순서대로(기본 설정 → `conf.d/*.conf`) 불러 보면 `systemd-networkd` · `systemd-resolved` · `containerd` · `docker` 는 제외, `ssh` · `cron` 은 그대로 자동 재시작이다. 실제 효과는 다음에 라이브러리 갱신이 올 때 보인다 - 그때 수집기에 `stall>30s` 가 찍히는지 확인.
