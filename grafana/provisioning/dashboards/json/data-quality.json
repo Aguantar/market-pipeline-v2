@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**수집 품질 · 성능** · Upbit·Binance 의 체결과 호가 네 흐름을 받는 파이프라인이 **지금 들어오고 있는지, 빠진 게 없는지, 얼마나 끊기는지, 자원이 버티는지**를 위에서 아래로 보여 준다. ① ④ 는 5분마다, ② ③ 은 하루 한 번(전날 분) 갱신 · 시각은 UTC"
+        "content": "**수집 품질 · 성능** · Upbit·Binance 의 체결과 호가 네 흐름을 받는 파이프라인이 **지금 들어오고 있는지, 작업이 제때 끝나는지, 빠진 게 없는지, 얼마나 끊기는지, 자원이 버티는지**를 위에서 아래로 보여 준다. ① ⑤ 는 5분마다, ② 는 10분마다, ③ ④ 는 하루 한 번(전날 분) 갱신 · 시각은 UTC"
       }
     },
     {
@@ -762,15 +762,1049 @@
       "hideTimeOverride": true
     },
     {
-      "id": 101,
+      "id": 105,
       "type": "row",
-      "title": "② 빠진 게 없나  ·  거래소 공식 값과 대조",
+      "title": "② 작업은 제때 끝나나  ·  Airflow DAG 13개의 실행 기록",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 16
+      },
+      "panels": []
+    },
+    {
+      "id": 60,
+      "type": "stat",
+      "title": "작업 성공률 · 7일",
+      "description": "최근 7일에 끝난 DAG 실행 중 성공한 비율. 예약 실행과 손으로 돌린 것을 모두 센다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E02F44",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 95
+              },
+              {
+                "color": "#37A34A",
+                "value": 99
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT 100 * countIf(state = 'success') / countIf(state IN ('success', 'failed')) AS v FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "type": "stat",
+      "title": "실패한 실행 · 7일",
+      "description": "최근 7일에 실패로 끝난 DAG 실행 수.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37A34A",
+                "value": null
+              },
+              {
+                "color": "#E02F44",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(state = 'failed') AS v FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "type": "stat",
+      "title": "재시도한 태스크 · 7일",
+      "description": "한 번에 끝나지 않고 다시 시도한 태스크 수. 재시도로 성공하면 실행은 성공으로 남으므로 따로 센다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37A34A",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "suffix:건",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT countIf(tries > 1) AS v FROM mp2.ops_airflow_task_runs FINAL WHERE start_date >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "type": "stat",
+      "title": "실행 수 · 7일",
+      "description": "최근 7일의 DAG 실행 수(10분 점검이 하루 144회로 대부분).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3D8BFF",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:회",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT count() AS v FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 7 DAY",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "type": "stat",
+      "title": "매시 집계 소요",
+      "description": "매시 05분에 도는 dbt 집계(분 단위 표와 비용 표)의 가장 최근 소요 시간. 아래 선은 최근 7일.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#B877D9",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT start_date AS time, duration_sec AS v FROM mp2.ops_airflow_dag_runs FINAL WHERE dag_id = 'dbt_hourly' AND state = 'success' AND start_date >= now() - INTERVAL 7 DAY ORDER BY start_date",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "7d",
+      "hideTimeOverride": true
+    },
+    {
+      "id": 65,
+      "type": "stat",
+      "title": "기록 옮긴 지",
+      "description": "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 17
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#37A34A",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 1500
+              },
+              {
+                "color": "#E02F44",
+                "value": 3600
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT dateDiff('second', max(synced_at), now()) AS v FROM mp2.ops_airflow_dag_runs FINAL",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "type": "status-history",
+      "title": "최근 48시간 작업 실행 (한 칸 = 1시간)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "timeFrom": "48h",
+      "hideTimeOverride": true,
+      "description": "초록: 그 시간에 시작한 실행이 모두 성공 · 빨강: 실패가 하나라도 있음 · 파랑: 아직 실행 중 · 빈 칸: 그 시간에 시작한 실행 없음(하루 한 번 도는 작업).",
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.82,
+        "colWidth": 0.9,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 1
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#E02F44",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "2": {
+                  "text": "성공",
+                  "color": "#37A34A",
+                  "index": 0
+                },
+                "0": {
+                  "text": "실패",
+                  "color": "#E02F44",
+                  "index": 1
+                },
+                "1": {
+                  "text": "실행 중",
+                  "color": "#3D8BFF",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d0"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "10분 점검"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d1"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "실행 기록 옮기기"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d2"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "매시 집계 (dbt)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d3"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "하루 마감 집계 (dbt)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d4"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Binance 대조 · 다시 받기"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d5"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 공백 다시 받기"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d6"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Upbit 대조"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d7"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Parquet 변환"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d8"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "바깥 백업"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d9"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "비용 표 백업"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d10"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "원문 재압축"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d11"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "종목 목록 갱신"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "d12"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "알림 통로 점검"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toStartOfHour(start_date) AS time, if(countIf(dag_id = 'health_check') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'health_check')) AS d0, if(countIf(dag_id = 'ops_airflow_runs') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'ops_airflow_runs')) AS d1, if(countIf(dag_id = 'dbt_hourly') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'dbt_hourly')) AS d2, if(countIf(dag_id = 'dbt_daily_finalize') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'dbt_daily_finalize')) AS d3, if(countIf(dag_id = 'reconcile_binance') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'reconcile_binance')) AS d4, if(countIf(dag_id = 'backfill_upbit_gaps') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backfill_upbit_gaps')) AS d5, if(countIf(dag_id = 'reconcile_upbit') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'reconcile_upbit')) AS d6, if(countIf(dag_id = 'export_columnar') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'export_columnar')) AS d7, if(countIf(dag_id = 'backup_daily') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backup_daily')) AS d8, if(countIf(dag_id = 'backup_marts') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'backup_marts')) AS d9, if(countIf(dag_id = 'recompress_raw') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'recompress_raw')) AS d10, if(countIf(dag_id = 'market_listing') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'market_listing')) AS d11, if(countIf(dag_id = 'alert_canary') = 0, NULL, minIf(multiIf(state = 'success', 2, state = 'failed', 0, 1), dag_id = 'alert_canary')) AS d12 FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 48 HOUR GROUP BY time ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "type": "table",
+      "title": "작업별 상태 (최근 7일)",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 15,
+        "x": 0,
+        "y": 31
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "right"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "job"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dag"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "DAG"
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_start"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "마지막 실행 (UTC)"
+              },
+              {
+                "id": "custom.width",
+                "value": 142
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_state"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "결과"
+              },
+              {
+                "id": "custom.width",
+                "value": 64
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "success": {
+                        "text": "성공",
+                        "color": "#37A34A",
+                        "index": 0
+                      },
+                      "failed": {
+                        "text": "실패",
+                        "color": "#E02F44",
+                        "index": 1
+                      },
+                      "running": {
+                        "text": "실행 중",
+                        "color": "#3D8BFF",
+                        "index": 2
+                      },
+                      "queued": {
+                        "text": "대기",
+                        "color": "#FF9830",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_sec"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "소요"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "runs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "실행"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 62
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ok_pct"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "성공률"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 76
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E02F44",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF9830",
+                      "value": 95
+                    },
+                    {
+                      "color": "#37A34A",
+                      "value": 99
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "avg_sec"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "평균 소요"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 92
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max_sec"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "최대 소요"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 92
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT multiIf(dag_id = 'health_check', '10분 점검', dag_id = 'ops_airflow_runs', '실행 기록 옮기기', dag_id = 'dbt_hourly', '매시 집계 (dbt)', dag_id = 'dbt_daily_finalize', '하루 마감 집계 (dbt)', dag_id = 'reconcile_binance', 'Binance 대조 · 다시 받기', dag_id = 'backfill_upbit_gaps', 'Upbit 공백 다시 받기', dag_id = 'reconcile_upbit', 'Upbit 대조', dag_id = 'export_columnar', 'Parquet 변환', dag_id = 'backup_daily', '바깥 백업', dag_id = 'backup_marts', '비용 표 백업', dag_id = 'recompress_raw', '원문 재압축', dag_id = 'market_listing', '종목 목록 갱신', dag_id = 'alert_canary', '알림 통로 점검', dag_id) AS job, dag_id AS dag, formatDateTime(max(start_date), '%m-%d %H:%i') AS last_start, argMax(state, start_date) AS last_state, argMax(duration_sec, start_date) AS last_sec, count() AS runs, 100 * countIf(state = 'success') / greatest(countIf(state IN ('success', 'failed')), 1) AS ok_pct, avgIf(duration_sec, state = 'success') AS avg_sec, maxIf(duration_sec, state = 'success') AS max_sec FROM mp2.ops_airflow_dag_runs FINAL WHERE start_date >= now() - INTERVAL 7 DAY GROUP BY dag_id ORDER BY runs DESC",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "type": "timeseries",
+      "title": "집계 작업 소요 시간 (최근 7일)",
+      "description": "dbt 집계 두 개가 한 번 도는 데 걸린 시간. 매시 집계는 하루가 찰수록 그날 분량이 늘어 조금씩 길어진다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 9,
+        "x": 15,
+        "y": 31
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never"
+          },
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "매시 집계 (dbt)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "하루 마감 집계 (dbt)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF780A",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 9
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT start_date AS time, multiIf(dag_id = 'health_check', '10분 점검', dag_id = 'ops_airflow_runs', '실행 기록 옮기기', dag_id = 'dbt_hourly', '매시 집계 (dbt)', dag_id = 'dbt_daily_finalize', '하루 마감 집계 (dbt)', dag_id = 'reconcile_binance', 'Binance 대조 · 다시 받기', dag_id = 'backfill_upbit_gaps', 'Upbit 공백 다시 받기', dag_id = 'reconcile_upbit', 'Upbit 대조', dag_id = 'export_columnar', 'Parquet 변환', dag_id = 'backup_daily', '바깥 백업', dag_id = 'backup_marts', '비용 표 백업', dag_id = 'recompress_raw', '원문 재압축', dag_id = 'market_listing', '종목 목록 갱신', dag_id = 'alert_canary', '알림 통로 점검', dag_id) AS s, duration_sec AS v FROM mp2.ops_airflow_dag_runs FINAL WHERE dag_id IN ('dbt_hourly', 'dbt_daily_finalize') AND state = 'success' AND start_date >= now() - INTERVAL 7 DAY ORDER BY start_date",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "7d",
+      "hideTimeOverride": true
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "③ 빠진 게 없나  ·  거래소 공식 값과 대조",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 45
       },
       "panels": []
     },
@@ -787,7 +1821,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "background_solid",
@@ -858,7 +1892,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "background_solid",
@@ -929,7 +1963,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "background_solid",
@@ -992,7 +2026,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "value",
@@ -1051,7 +2085,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "value",
@@ -1110,7 +2144,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 17
+        "y": 46
       },
       "options": {
         "colorMode": "value",
@@ -1168,7 +2202,7 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 50
       },
       "description": "초록 99.99% 이상 · 연두 99.9% 이상 · 주황 99% 이상 · 빨강 99% 미만. 칸에 마우스를 올리면 값이 보인다.",
       "options": {
@@ -1261,13 +2295,13 @@
     {
       "id": 102,
       "type": "row",
-      "title": "③ 얼마나 끊기나  ·  가동률과 끊긴 시간",
+      "title": "④ 얼마나 끊기나  ·  가동률과 끊긴 시간",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 54
       },
       "panels": []
     },
@@ -1283,7 +2317,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 26
+        "y": 55
       },
       "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작한다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
       "options": {
@@ -1404,7 +2438,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 26
+        "y": 55
       },
       "options": {
         "legend": {
@@ -1528,13 +2562,13 @@
     {
       "id": 103,
       "type": "row",
-      "title": "④ 자원은 버티나  ·  메모리 · 디스크 · 변환",
+      "title": "⑤ 자원은 버티나  ·  메모리 · 디스크 · 변환",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 63
       },
       "panels": []
     },
@@ -1551,7 +2585,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 35
+        "y": 64
       },
       "options": {
         "showThresholdLabels": false,
@@ -1618,7 +2652,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 35
+        "y": 64
       },
       "options": {
         "showThresholdLabels": false,
@@ -1685,7 +2719,7 @@
         "h": 6,
         "w": 4,
         "x": 12,
-        "y": 35
+        "y": 64
       },
       "options": {
         "colorMode": "value",
@@ -1746,7 +2780,7 @@
         "h": 6,
         "w": 4,
         "x": 16,
-        "y": 35
+        "y": 64
       },
       "options": {
         "colorMode": "value",
@@ -1805,7 +2839,7 @@
         "h": 6,
         "w": 4,
         "x": 20,
-        "y": 35
+        "y": 64
       },
       "options": {
         "colorMode": "value",
@@ -1864,7 +2898,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 41
+        "y": 70
       },
       "options": {
         "legend": {
@@ -1961,7 +2995,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 41
+        "y": 70
       },
       "options": {
         "legend": {
@@ -2084,13 +3118,13 @@
     {
       "id": 104,
       "type": "row",
-      "title": "⑤ 날짜별 기록",
+      "title": "⑥ 날짜별 기록",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 77
       },
       "panels": []
     },
@@ -2106,7 +3140,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 78
       },
       "options": {
         "showHeader": true,
