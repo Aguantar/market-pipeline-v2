@@ -1155,7 +1155,7 @@
     {
       "id": 101,
       "type": "row",
-      "title": "③ 빠진 게 없나  ·  거래소 공식 값과 대조",
+      "title": "③ 빠진 게 없나, 겹친 건 없나  ·  거래소 공식 값과 대조 · 중복으로 들어온 행",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1650,6 +1650,383 @@
       ]
     },
     {
+      "id": 27,
+      "type": "stat",
+      "title": "중복률 · Upbit 체결",
+      "description": "최근 30일에 들어온 행 가운데 같은 키가 이미 있던 행의 비율. Upbit 은 재접속 직후 마지막 체결을 다시 보낸다. 저장 단계가 하나로 합쳐 조회에는 남지 않는다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 0,
+        "y": 30
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF780A",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT 100 * sum(duplicate_rows) / sum(file_rows) AS v FROM mp2.dq_duplicates_daily FINAL WHERE source = 'upbit' AND stream = 'trades' AND day_utc >= today() - 30",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "중복률 · Binance 체결",
+      "description": "최근 30일. 대부분은 대조에서 어긋난 시간 칸을 REST 로 통째로 다시 받으면서 이미 있던 체결이 한 번 더 들어온 것이다.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 30
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2CC0C",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT 100 * sum(duplicate_rows) / sum(file_rows) AS v FROM mp2.dq_duplicates_daily FINAL WHERE source = 'binance' AND stream = 'trades' AND day_utc >= today() - 30",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "type": "timeseries",
+      "title": "날짜별 중복률 (흐름별, 로그 눈금)",
+      "description": "하루에 들어온 행 가운데 중복의 비율. Binance 체결이 솟은 날은 대조 실패 칸을 다시 받은 날이다. 0 인 날은 점이 없다(로그 눈금).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 16,
+        "x": 8,
+        "y": 30
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          },
+          "unit": "percent",
+          "decimals": 4,
+          "displayName": "${__field.labels.s}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF780A",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Upbit 체결"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "upbit/orderbook"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#3D8BFF",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Upbit 호가"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/trades"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2CC0C",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Binance 체결"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "binance/depth"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "Binance 호가"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT toDateTime(day_utc) AS time, concat(source, '/', stream) AS s, 100 * duplicate_rows / file_rows AS v FROM mp2.dq_duplicates_daily FINAL WHERE day_utc >= today() - 30 AND duplicate_rows > 0 ORDER BY time",
+          "format": 0,
+          "queryType": "timeseries",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "30d",
+      "hideTimeOverride": true
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "합쳐진 중복 행 · 30일",
+      "description": "최근 30일에 네 흐름으로 들어온 중복 행의 합. 전부 하나로 합쳐졌다(매일 Parquet 과 조회 표를 칸 단위로 대조해 확인).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 33
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF6EB4",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix:만 건",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT sum(duplicate_rows) / 1e4 AS v FROM mp2.dq_duplicates_daily FINAL WHERE day_utc >= today() - 30",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "type": "stat",
+      "title": "가장 높았던 날",
+      "description": "최근 30일에 한 흐름의 하루 중복률이 가장 높았던 값. 5% 를 넘으면 주황.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "mp2-clickhouse"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 33
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#D5D6DE",
+                "value": null
+              },
+              {
+                "color": "#FF9830",
+                "value": 5
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "mp2-clickhouse"
+          },
+          "rawSql": "SELECT max(100 * duplicate_rows / file_rows) AS v FROM mp2.dq_duplicates_daily FINAL WHERE day_utc >= today() - 30",
+          "format": 1,
+          "queryType": "table",
+          "editorType": "sql",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "id": 102,
       "type": "row",
       "title": "④ 얼마나 끊기나  ·  가동률과 끊긴 시간",
@@ -1658,7 +2035,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 37
       },
       "panels": []
     },
@@ -1674,7 +2051,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 31
+        "y": 38
       },
       "description": "1 − (수집기가 스스로 적은 끊긴 시간 ÷ 7일). 체결은 끊긴 구간을 다시 받아 메우므로 이 숫자보다 온전하고, 호가는 이 숫자 그대로다. 막대는 99.8% 에서 시작하고, 색은 흐름의 색이다. 장비를 옮긴 12-22~23(약 14.6시간)은 7일 밖이라 여기엔 없다 - 오른쪽 막대에서 보인다.",
       "options": {
@@ -1823,7 +2200,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 31
+        "y": 38
       },
       "options": {
         "legend": {
@@ -1953,7 +2330,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 46
       },
       "panels": []
     },
@@ -1970,7 +2347,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 40
+        "y": 47
       },
       "options": {
         "showThresholdLabels": false,
@@ -2037,7 +2414,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 40
+        "y": 47
       },
       "options": {
         "showThresholdLabels": false,
@@ -2104,7 +2481,7 @@
         "h": 6,
         "w": 4,
         "x": 12,
-        "y": 40
+        "y": 47
       },
       "options": {
         "colorMode": "value",
@@ -2165,7 +2542,7 @@
         "h": 6,
         "w": 4,
         "x": 16,
-        "y": 40
+        "y": 47
       },
       "options": {
         "colorMode": "value",
@@ -2224,7 +2601,7 @@
         "h": 6,
         "w": 4,
         "x": 20,
-        "y": 40
+        "y": 47
       },
       "options": {
         "colorMode": "value",
@@ -2283,7 +2660,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 46
+        "y": 53
       },
       "options": {
         "legend": {
@@ -2380,7 +2757,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 46
+        "y": 53
       },
       "options": {
         "legend": {
@@ -2509,7 +2886,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 53
+        "y": 60
       },
       "panels": []
     },
@@ -2525,7 +2902,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 61
       },
       "options": {
         "showHeader": true,

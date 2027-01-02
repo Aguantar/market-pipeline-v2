@@ -18,6 +18,7 @@ GRANT SELECT ON mp2.ops_airflow_dag_runs TO grafana_ro;
 GRANT SELECT ON mp2.ops_airflow_task_runs TO grafana_ro;
 GRANT SELECT ON mp2.pipeline_incidents TO grafana_ro;
 GRANT SELECT ON mp2.mart_exchange_cost_daily TO grafana_ro;
+GRANT SELECT ON mp2.dq_duplicates_daily TO grafana_ro;
 
 -- 0 은 "한도 없음" 이라 MIN 도 건다.
 ALTER USER grafana_ro SETTINGS

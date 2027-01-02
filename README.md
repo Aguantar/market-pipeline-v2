@@ -49,7 +49,7 @@ cd dbt && CH_PASSWORD=… ../.venv/bin/dbt build --profiles-dir .               
 | 외부 감시 | `scripts/ops/heartbeat-push.sh` → Oracle cdc-watchdog (세 스트림 모두 0 일 때만 stale, 알림 카나리 26h 부재 → degraded) | 5분 |
 | 알림 카나리 | `alert_canary` DAG 가 실제 경로로 Slack 1건 → 마커 → heartbeat → 감시자 (`docs/06`) | 매일 07:10 UTC |
 | 관측 지표 | `scripts/observe/collect_metrics.sh` → `mp2.ops_metrics_5m` + CSV (v1 과 같은 단위: 5분 행수, lag p50/p95, 신선도, RSS, 디스크) | 5분 |
-| 측정 | `mp2.compaction_runs` (엔진별 하루치 재파싱 시간·메모리·크기), `mp2.pipeline_incidents`, `mp2.collector_gaps` | |
+| 측정 | `mp2.compaction_runs` (엔진별 하루치 재파싱 시간·메모리·크기), `mp2.pipeline_incidents`, `mp2.collector_gaps`, `mp2.dq_duplicates_daily` (날짜별 중복으로 들어온 행 수) | |
 | CD | `~/mp2-bin/mp2-cd`(Go, `cd/`) - GHCR digest 변화 감지 → 수집기 4개 pull·up·검증·롤백. 12-02 부터 `MODE=deploy`, 첫 배포 실측 공백 1.5~3.3초 (`docs/05`) | 5분 |
 
 v2 파이프라인 컨테이너 8개 약 2.2GB(11-24 측정; v1 은 23개 약 10GB), 호스트 전체 약 4GB 입니다. 자원 수치는 `docs/02` 에 있습니다.

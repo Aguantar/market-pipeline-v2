@@ -8,6 +8,7 @@ DS = {"type": "grafana-clickhouse-datasource", "uid": "mp2-clickhouse"}
 DAYS = 40
 DR, TR = "mp2.ops_airflow_dag_runs FINAL", "mp2.ops_airflow_task_runs FINAL"
 UP, BN, GAPS, ING, BF, OPS, CMP = ("mp2.dq_upbit_reconcile_daily", "mp2.dq_binance_reconcile_daily", "mp2.dq_collector_gaps_daily", "mp2.dq_ingest_daily", "mp2.backfill_runs", "mp2.ops_metrics_5m", "mp2.compaction_runs")
+DUP = "mp2.dq_duplicates_daily FINAL"
 SINCE = f"day_utc >= today() - {DAYS}"
 LATEST = f"ts = (SELECT max(ts) FROM {OPS})"
 GREEN, LIME, ORANGE, RED = "#37A34A", "#96D98D", "#FF9830", "#E02F44"
@@ -93,7 +94,7 @@ panels = [
  stat(65, "기록 옮긴 지", f"SELECT dateDiff('second', max(synced_at), now()) AS v FROM {DR}", 20, 17, 4, [{"color": SKY, "value": None}, {"color": ORANGE, "value": 1500}, {"color": RED, "value": 3600}], "s", 0,
       "Airflow 의 실행 기록을 이 화면이 읽는 ClickHouse 로 마지막으로 옮긴 뒤 지난 시간. 10분마다 옮긴다. 25분부터 주황, 1시간부터 빨강."),
 
- row(101, "③ 빠진 게 없나  ·  거래소 공식 값과 대조", 16),
+ row(101, "③ 빠진 게 없나, 겹친 건 없나  ·  거래소 공식 값과 대조 · 중복으로 들어온 행", 16),
  stat(20, "Upbit 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {UP}", 0, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 거래량 대비 우리 체결 거래량, 전 종목 가중 평균.", mode="background_solid"),
  stat(21, "Binance 체결 일치율", f"SELECT argMax(weighted_pct, day_utc) AS v FROM {BN}", 4, 17, 4, PCT, "percent", 3, "가장 최근 집계일 하루. 거래소 1시간 봉 체결 건수 대비 우리 체결 건수, 전 종목 가중 평균.", mode="background_solid"),
  stat(22, "99% 미만 칸 없이 연속", f"SELECT dateDiff('day', max(d), (SELECT max(day_utc) FROM {UP})) AS v FROM (SELECT day_utc AS d FROM {UP} WHERE cells_below_99 > 0 UNION ALL SELECT day_utc AS d FROM {BN} WHERE cells_below_99 > 0)",
@@ -152,6 +153,21 @@ panels = [
                  f"LEFT JOIN (SELECT day_utc AS gd, sum(gaps) AS gaps, sumIf(gap_sec_total, stream = 'trades') AS tr_gap, sumIf(gap_sec_total, stream IN ('orderbook', 'depth')) AS ob_gap FROM {GAPS} GROUP BY gd) g ON u.day_utc = g.gd "
                  f"LEFT JOIN (SELECT toDate(gap_from) AS fd, sum(rows_new) AS filled FROM {BF} WHERE status = 'ok' GROUP BY fd) f ON u.day_utc = f.fd "
                  f"WHERE u.day_utc >= today() - {DAYS} ORDER BY u.day_utc DESC")},
+]
+# 01-02: 중복(docs/12 §30). 같은 키가 두 번 들어온 행 = 거래소가 재접속 뒤 다시 보낸 것 + 끊긴 구간을 REST 로 다시 받은 것. 저장 단계(ReplacingMergeTree)가 하나로 합치므로 조회 결과에는 남지 않는다
+DUP_S = "concat(source, '/', stream)"
+for p in panels:   # 일치율 띠(y 21~24) 아래에 7칸을 끼운다
+    if p["gridPos"]["y"] >= 25: p["gridPos"]["y"] += 7
+panels += [
+ stat(27, "중복률 · Upbit 체결", f"SELECT 100 * sum(duplicate_rows) / sum(file_rows) AS v FROM {DUP} WHERE source = 'upbit' AND stream = 'trades' AND day_utc >= today() - 30", 0, 25, 4, fixed(STREAMS["upbit/trades"][1]), "percent", 3,
+      "최근 30일에 들어온 행 가운데 같은 키가 이미 있던 행의 비율. Upbit 은 재접속 직후 마지막 체결을 다시 보낸다. 저장 단계가 하나로 합쳐 조회에는 남지 않는다.", h=3),
+ stat(28, "중복률 · Binance 체결", f"SELECT 100 * sum(duplicate_rows) / sum(file_rows) AS v FROM {DUP} WHERE source = 'binance' AND stream = 'trades' AND day_utc >= today() - 30", 4, 25, 4, fixed(STREAMS["binance/trades"][1]), "percent", 3,
+      "최근 30일. 대부분은 대조에서 어긋난 시간 칸을 REST 로 통째로 다시 받으면서 이미 있던 체결이 한 번 더 들어온 것이다.", h=3),
+ stat(29, "합쳐진 중복 행 · 30일", f"SELECT sum(duplicate_rows) / 1e4 AS v FROM {DUP} WHERE day_utc >= today() - 30", 0, 28, 4, fixed(PINK), "suffix:만 건", 1, "최근 30일에 네 흐름으로 들어온 중복 행의 합. 전부 하나로 합쳐졌다(매일 Parquet 과 조회 표를 칸 단위로 대조해 확인).", h=4),
+ stat(59, "가장 높았던 날", f"SELECT max(100 * duplicate_rows / file_rows) AS v FROM {DUP} WHERE day_utc >= today() - 30", 4, 28, 4, [{"color": NEUTRAL, "value": None}, {"color": ORANGE, "value": 5}], "percent", 2,
+      "최근 30일에 한 흐름의 하루 중복률이 가장 높았던 값. 5% 를 넘으면 주황.", h=4),
+ series(58, "날짜별 중복률 (흐름별, 로그 눈금)", f"SELECT toDateTime(day_utc) AS time, {DUP_S} AS s, 100 * duplicate_rows / file_rows AS v FROM {DUP} WHERE day_utc >= today() - 30 AND duplicate_rows > 0 ORDER BY time", 8, 25, 16, "percent",
+        "하루에 들어온 행 가운데 중복의 비율. Binance 체결이 솟은 날은 대조 실패 칸을 다시 받은 날이다. 0 인 날은 점이 없다(로그 눈금).", dec=4, kind="line", by="s", overrides=stream_overrides(), time_from="30d", h=7, log=True),
 ]
 AIRFLOW_IDS = {105} | set(range(60, 66))
 for p in panels:   # Airflow 요약 줄(y 16~20)을 끼워 넣었으므로 그 아래 구역을 5칸 내린다
